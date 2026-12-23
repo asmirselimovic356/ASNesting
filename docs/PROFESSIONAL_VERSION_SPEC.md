@@ -21,6 +21,17 @@ PDF mora biti jednostavan, pregledan i praktičan za rad pored CNC mašine. Najv
 7. U izvještaju jasno prikazati iskorištenost tog lima i ukupnu iskorištenost, kako bi operater mogao brzo procijeniti raspored.
 8. Ako se koristi više limova, svaki lim mora imati vlastiti numerisani crtež i vlastitu legendu. Ne smije se izostaviti nijedan korišteni lim.
 
+
+### Važno pravilo za količinu u legendi pojedinačnog lima
+Količina u legendi ispod crteža **uvijek predstavlja broj komada te pozicije koji se fizički nalaze baš na tom prikazanom limu**, a ne ukupnu količinu iz cijelog projekta.
+
+Primjer:
+- Na limu 1: pozicija 1 = 5 komada; legenda ispod lima 1 mora pisati „1 | Naziv pozicije | 5“.
+- Na limu 2: pozicija 1 = 7 komada; legenda ispod lima 2 mora pisati „1 | Naziv pozicije | 7“.
+- Ako pozicije nema na određenom limu, ne prikazuje se u legendi tog lima.
+
+Svaki crtež lima ima svoju zasebnu legendu i količine se računaju iz stvarno raspoređenih instanci na tom limu. Zbirna tabela projekta može dodatno prikazati ukupne količine, ali se ona ne smije koristiti umjesto lokalne legende svakog lima.
+
 ### Struktura izvještaja
 - **Summary:** broj limova, broj dijelova/komada, iskorištenost, ukupna dužina rezanja, površina dijelova i otpad.
 - **Material list:** format lima (dužina, visina), materijal/debljina i količina.
