@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBo
     QGraphicsView,QGraphicsScene,QHeaderView,QSpinBox,QComboBox,QLineEdit,QGroupBox,QFormLayout)
 from PySide6.QtGui import QBrush,QPen,QColor,QPainter
 from PySide6.QtCore import Qt
-from dxf_io import load_dxf_polygons
+from dxf_io import load_dxf_polygons, export_nesting_dxf
 from nesting import run_nesting
 from report import create_pdf
 
@@ -27,6 +27,7 @@ class MainWindow(QMainWindow):
         self.run_btn=QPushButton("POKRENI AUTOMATSKI NESTING"); self.run_btn.setStyleSheet("font-weight:bold;background:#1f7a55;color:white;padding:8px")
         self.run_btn.clicked.connect(self.run); top.addWidget(self.run_btn)
         self.pdf_btn=QPushButton("Izvezi PDF"); self.pdf_btn.clicked.connect(self.export_pdf); top.addWidget(self.pdf_btn)
+        self.dxf_btn=QPushButton("IZVEZI NESTING DXF"); self.dxf_btn.clicked.connect(self.export_dxf); top.addWidget(self.dxf_btn)
         layout.addLayout(top)
         tables=QHBoxLayout()
         left=QVBoxLayout(); left.addWidget(QLabel("DXF POZICIJE – količine"))
@@ -105,6 +106,21 @@ class MainWindow(QMainWindow):
             qpoly=QPolygonF([QPointF(x,y) for x,y in pts])
             self.scene.addPolygon(qpoly,QPen(Qt.black,0.7),QBrush(QColor(p["color"])))
         self.view.fitInView(self.scene.itemsBoundingRect(),Qt.KeepAspectRatio)
+    def export_dxf(self):
+        if not self.results:
+            QMessageBox.information(self,"Nema rezultata","Prvo pokrenite automatski nesting.")
+            return
+        folder=QFileDialog.getExistingDirectory(self,"Odaberi mapu za DXF fajlove")
+        if not folder:
+            return
+        try:
+            for i,result in enumerate(self.results,1):
+                name=f"ASNesting_lim_{i:02d}.dxf"
+                path=os.path.join(folder,name)
+                export_nesting_dxf(path,result)
+            QMessageBox.information(self,"DXF izvoz",f"Uspješno izvezeno {len(self.results)} DXF fajlova u:\\n{folder}\\n\\nSvaki fajl predstavlja jedan lim. Sloj LIM je granica lima, a REZANJE su konture dijelova.")
+        except Exception as e:
+            QMessageBox.critical(self,"Greška pri DXF izvozu",str(e))
     def export_pdf(self):
         if not self.results:
             QMessageBox.information(self,"Nema rezultata","Prvo pokrenite nesting."); return
