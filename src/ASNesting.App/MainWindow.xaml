@@ -39,7 +39,7 @@
         <Border DockPanel.Dock="Top" Background="{StaticResource Navy}" Padding="26,18">
             <Grid>
                 <StackPanel>
-                    <TextBlock Text="ASNESTING" Foreground="White" FontSize="25" FontWeight="Bold" LetterSpacing="2"/>
+                    <TextBlock Text="ASNESTING" Foreground="White" FontSize="25" FontWeight="Bold"/>
                     <TextBlock Text="PLASMA NESTING  ·  DXF WORKFLOW" Foreground="#B8C9D9" FontSize="11" Margin="1,5,0,0"/>
                 </StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#294A67" CornerRadius="14" Padding="12,6">
