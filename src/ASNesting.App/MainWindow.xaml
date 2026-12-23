@@ -167,7 +167,7 @@
                             <WrapPanel HorizontalAlignment="Right">
                                 <Button x:Name="StartNestingButton" Content="▶  POKRENI" Background="#1E5B85" Foreground="White" Click="StartNesting_Click"/>
                                 <Button Content="■  ZAUSTAVI" IsEnabled="False"/>
-                                <Button Content="PDF IZVJEŠTAJ" IsEnabled="False"/>
+                                <Button Content="PDF IZVJEŠTAJ" Click="PdfReport_Click" IsEnabled="True"/>
                                 <Button Content="IZVOZ DXF" Click="ExportDxf_Click" IsEnabled="True" Margin="0"/>
                             </WrapPanel>
                         </Grid>
