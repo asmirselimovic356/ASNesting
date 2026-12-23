@@ -81,7 +81,7 @@
                                     <Button Content="SAČUVAJ PROJEKAT" Click="SaveList_Click"/>
                                 </WrapPanel>
                             </StackPanel>
-                            <DataGrid x:Name="PartsGrid" SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False">
+                            <DataGrid x:Name="PartsGrid" SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False" CellEditEnding="PartsGrid_CellEditEnding">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Pozicija / naziv fajla" Binding="{Binding FileName}" IsReadOnly="True" Width="1.5*"/>
                                     <DataGridTextColumn Header="Količina" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="85"/>
@@ -118,7 +118,7 @@
                                 </StackPanel>
                             </DockPanel>
                             <TextBlock Text="Unesite sve formate i broj komada na stanju. Projekat čuva ovu listu." Foreground="{StaticResource Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,8"/>
-                            <DataGrid x:Name="SheetsGrid" Height="190" SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="False">
+                            <DataGrid x:Name="SheetsGrid" Height="190" SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="False" CellEditEnding="SheetsGrid_CellEditEnding">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Širina mm" Binding="{Binding WidthMm, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
                                     <DataGridTextColumn Header="Visina mm" Binding="{Binding HeightMm, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
