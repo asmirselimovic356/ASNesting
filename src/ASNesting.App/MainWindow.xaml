@@ -133,6 +133,35 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Border Background="White" CornerRadius="9" Padding="20" Margin="0,18,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Postavke nestinga" FontSize="17" FontWeight="SemiBold" Foreground="#1D2D3F"/>
+                        <TextBlock Text="Podesite razmake, rotaciju i uslove zaustavljanja algoritma." Foreground="#718096" FontSize="11" Margin="0,4,0,14"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/></Grid.RowDefinitions>
+                            <TextBlock Text="Nesting mode" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="NestingModeBox" Grid.Column="1" Margin="4" SelectedIndex="0" VerticalContentAlignment="Center"><ComboBoxItem Content="General"/><ComboBoxItem Content="Compact"/><ComboBoxItem Content="Fast"/></ComboBox>
+                            <TextBlock Grid.Row="1" Text="Distance part-part" VerticalAlignment="Center"/>
+                            <TextBox x:Name="PartGapBox" Grid.Row="1" Grid.Column="1" Text="10" Margin="4"/>
+                            <TextBlock Grid.Row="2" Text="Distance part-material" VerticalAlignment="Center"/>
+                            <TextBox x:Name="EdgeDistanceBox" Grid.Row="2" Grid.Column="1" Text="15" Margin="4"/>
+                            <TextBlock Grid.Row="3" Text="Mirror control" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="MirrorControlBox" Grid.Row="3" Grid.Column="1" Margin="4" SelectedIndex="0" VerticalContentAlignment="Center"><ComboBoxItem Content="Allow"/><ComboBoxItem Content="Disallow"/></ComboBox>
+                            <TextBlock Grid.Row="4" Text="Rotation control" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="RotationControlBox" Grid.Row="4" Grid.Column="1" Margin="4" SelectedIndex="0" VerticalContentAlignment="Center"><ComboBoxItem Content="Free"/><ComboBoxItem Content="90°"/><ComboBoxItem Content="180°"/><ComboBoxItem Content="No rotation"/></ComboBox>
+                            <TextBlock Grid.Row="5" Text="Nesting in holes" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="NestInHolesCheck" Grid.Row="5" Grid.Column="1" IsChecked="True" VerticalAlignment="Center" Margin="8,0"/>
+                            <TextBlock Grid.Column="2" Text="Stop: all parts nested" VerticalAlignment="Center" Margin="18,0,0,0"/>
+                            <CheckBox x:Name="StopAllPartsCheck" Grid.Column="3" IsChecked="False" VerticalAlignment="Center" Margin="8,0"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="Stop: scrap limit (%)" VerticalAlignment="Center" Margin="18,0,0,0"/>
+                            <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"><CheckBox x:Name="StopScrapCheck" IsChecked="True" VerticalAlignment="Center" Margin="4,0,8,0"/><TextBox x:Name="ScrapPercentBox" Text="10" Width="105"/></StackPanel>
+                            <TextBlock Grid.Row="2" Grid.Column="2" Text="Stop: timeout (seconds)" VerticalAlignment="Center" Margin="18,0,0,0"/>
+                            <StackPanel Grid.Row="2" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"><CheckBox x:Name="StopTimeoutCheck" IsChecked="True" VerticalAlignment="Center" Margin="4,0,8,0"/><TextBox x:Name="TimeoutSecondsBox" Text="300" Width="105"/></StackPanel>
+                        </Grid>
+                        <TextBlock Text="Početne vrijednosti su preuzete sa Vašeg primjera. Algoritam će ih koristiti kada automatski nesting bude implementiran." Foreground="#8A6335" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="Inventar limova i količine se mogu evidentirati. Automatsko geometrijsko raspoređivanje, PDF nacrti i proizvodni DXF izvoz još nisu aktivirani; ne šaljite probni izlaz na CNC rezanje." Foreground="#8A6335" FontSize="11" TextWrapping="Wrap" Margin="2,16,0,0"/>
             </StackPanel>
         </ScrollViewer>
