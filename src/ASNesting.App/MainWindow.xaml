@@ -83,7 +83,16 @@
                             </StackPanel>
                             <DataGrid x:Name="PartsGrid" SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False" CellEditEnding="PartsGrid_CellEditEnding">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Pozicija / naziv fajla" Binding="{Binding FileName}" IsReadOnly="True" Width="1.5*"/>
+                                    <DataGridTemplateColumn Header="Pregled" Width="105" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#F5F7FA" BorderBrush="#E4E9EF" BorderThickness="1" CornerRadius="4" Padding="3" Margin="3">
+                                                    <Image Source="{Binding PreviewImage}" Width="92" Height="54" Stretch="Uniform"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Pozicija / naziv fajla" Binding="{Binding FileName}" IsReadOnly="True" Width="1.4*"/>
                                     <DataGridTextColumn Header="Količina" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="85"/>
                                     <DataGridTextColumn Header="Entiteti" Binding="{Binding EntityCount}" IsReadOnly="True" Width="75"/>
                                     <DataGridTextColumn Header="Veličina" Binding="{Binding FileSize}" IsReadOnly="True" Width="90"/>
@@ -133,6 +142,36 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Border Background="White" CornerRadius="9" Padding="18" Margin="0,18,0,0">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Nesting – radni pregled" FontSize="18" FontWeight="SemiBold" Foreground="#1D2D3F"/>
+                                <TextBlock Text="Pregled rasporeda limova, iskorištenja i rezultata obrade." FontSize="11" Foreground="#718096" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <WrapPanel HorizontalAlignment="Right">
+                                <Button Content="▶  POKRENI" Background="#1E5B85" Foreground="White" IsEnabled="False"/>
+                                <Button Content="■  ZAUSTAVI" IsEnabled="False"/>
+                                <Button Content="PDF IZVJEŠTAJ" IsEnabled="False"/>
+                                <Button Content="IZVOZ DXF" IsEnabled="False" Margin="0"/>
+                            </WrapPanel>
+                        </Grid>
+                        <UniformGrid Columns="5" Margin="0,0,0,14">
+                            <Border Background="#F5F7FA" Padding="10" Margin="2"><StackPanel><TextBlock Text="LIMOVI" FontSize="9" Foreground="#718096"/><TextBlock Text="—" FontSize="20" FontWeight="SemiBold"/></StackPanel></Border>
+                            <Border Background="#F5F7FA" Padding="10" Margin="2"><StackPanel><TextBlock Text="SMJEŠTENE POZICIJE" FontSize="9" Foreground="#718096"/><TextBlock Text="—" FontSize="20" FontWeight="SemiBold"/></StackPanel></Border>
+                            <Border Background="#F5F7FA" Padding="10" Margin="2"><StackPanel><TextBlock Text="ISKORIŠTENJE" FontSize="9" Foreground="#718096"/><TextBlock Text="—" FontSize="20" FontWeight="SemiBold"/></StackPanel></Border>
+                            <Border Background="#F5F7FA" Padding="10" Margin="2"><StackPanel><TextBlock Text="OTPAD" FontSize="9" Foreground="#718096"/><TextBlock Text="—" FontSize="20" FontWeight="SemiBold"/></StackPanel></Border>
+                            <Border Background="#F5F7FA" Padding="10" Margin="2"><StackPanel><TextBlock Text="VRIJEME" FontSize="9" Foreground="#718096"/><TextBlock Text="—" FontSize="20" FontWeight="SemiBold"/></StackPanel></Border>
+                        </UniformGrid>
+                        <Border Background="#F7F9FB" BorderBrush="#DCE3EB" BorderThickness="1" CornerRadius="6" Padding="22" MinHeight="180">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="Pregled složenih limova" FontSize="15" FontWeight="SemiBold" Foreground="#34495E" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Nakon pokretanja algoritma ovdje će biti prikazana stvarna kontura svakog lima i raspored svih pozicija, uz broj pozicije i procenat otpada." TextWrapping="Wrap" TextAlignment="Center" Foreground="#718096" MaxWidth="620" Margin="0,8,0,0"/>
+                                <TextBlock Text="Automatski nesting još nije aktivan – ne prikazuje se lažni rezultat." Foreground="#9A6B32" FontSize="11" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
                 <Border Background="White" CornerRadius="9" Padding="20" Margin="0,18,0,0">
                     <StackPanel>
                         <TextBlock Text="Postavke nestinga" FontSize="17" FontWeight="SemiBold" Foreground="#1D2D3F"/>
