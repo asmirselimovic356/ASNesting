@@ -162,6 +162,37 @@
                         <TextBlock Text="Početne vrijednosti su preuzete sa Vašeg primjera. Algoritam će ih koristiti kada automatski nesting bude implementiran." Foreground="#8A6335" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Border>
+                <Border Background="White" CornerRadius="9" Padding="20" Margin="0,18,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Napredne postavke" FontSize="17" FontWeight="SemiBold" Foreground="#1D2D3F"/>
+                        <TextBlock Text="Dodatna kontrola redoslijeda i načina generisanja rasporeda." Foreground="#718096" FontSize="11" Margin="0,4,0,14"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="210"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="58"/><RowDefinition Height="44"/><RowDefinition Height="58"/></Grid.RowDefinitions>
+                            <TextBlock Text="Nesting direction" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="NestingDirectionBox" Grid.Column="1" Margin="4" SelectedIndex="0" VerticalContentAlignment="Center">
+                                <ComboBoxItem Content="Left, then down"/><ComboBoxItem Content="Top, then right"/><ComboBoxItem Content="Right, then down"/><ComboBoxItem Content="Bottom, then right"/>
+                            </ComboBox>
+                            <TextBlock Grid.Row="1" Text="Rotation spread" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Row="1" Grid.Column="1">
+                                <ComboBox x:Name="RotationSpreadBox" Margin="4" SelectedIndex="0" VerticalContentAlignment="Center">
+                                    <ComboBoxItem Content="Disabled"/><ComboBoxItem Content="5°"/><ComboBoxItem Content="10°"/><ComboBoxItem Content="15°"/><ComboBoxItem Content="30°"/>
+                                </ComboBox>
+                                <TextBlock Text="Ne primjenjuje se uz slobodnu rotaciju." Foreground="#718096" FontSize="10" Margin="5,0,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <TextBlock Grid.Row="2" Text="Layout duplication" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="LayoutDuplicationCheck" Grid.Row="2" Grid.Column="1" IsChecked="False" VerticalAlignment="Center" Margin="8,0"/>
+                            <TextBlock Grid.Row="3" Text="Line sorting" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Row="3" Grid.Column="1">
+                                <ComboBox x:Name="LineSortingBox" Margin="4" SelectedIndex="0" VerticalContentAlignment="Center">
+                                    <ComboBoxItem Content="By length"/><ComboBoxItem Content="By direction"/><ComboBoxItem Content="Disabled"/>
+                                </ComboBox>
+                                <TextBlock Text="Može zavisiti od izabranog nesting moda." Foreground="#718096" FontSize="10" Margin="5,0,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Napredne opcije su sačuvane u projektu. Njihov stvarni uticaj zavisiće od implementacije nesting algoritma." Foreground="#8A6335" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="Inventar limova i količine se mogu evidentirati. Automatsko geometrijsko raspoređivanje, PDF nacrti i proizvodni DXF izvoz još nisu aktivirani; ne šaljite probni izlaz na CNC rezanje." Foreground="#8A6335" FontSize="11" TextWrapping="Wrap" Margin="2,16,0,0"/>
             </StackPanel>
         </ScrollViewer>
