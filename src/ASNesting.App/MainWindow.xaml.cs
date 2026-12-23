@@ -68,19 +68,20 @@ public partial class MainWindow : Window
                             .OrderBy(g => g.Key)
                             .Select(g => $"{g.Key}: {g.Count()}")
                             .ToList();
-                        return (Count: entities.Count, Types: string.Join(", ", supported), Preview: DxfPartFile.CreatePreview(fullPath));
+                        return (Count: entities.Count, Types: string.Join(", ", supported));
                     });
 
                     if (summary.Count == 0)
                         throw new InvalidDataException("DXF je otvoren, ali ne sadrži entitete u Model Space-u.");
 
+                    var preview = DxfPartFile.CreatePreview(fullPath);
                     _parts.Add(new DxfPartFile(
                         Path.GetFileNameWithoutExtension(fullPath),
                         fullPath,
                         summary.Count,
                         info.Length,
                         summary.Types,
-                        summary.Preview));
+                        preview));
                     imported++;
                 }
                 catch (Exception ex)
