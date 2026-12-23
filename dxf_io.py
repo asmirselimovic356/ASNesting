@@ -33,3 +33,26 @@ def load_dxf_polygons(filename):
         raise ValueError("Nije pronađena nijedna zatvorena kontura. Provjerite DXF i jedinice.")
     # U ovoj verziji svaka zatvorena kontura se tretira kao zasebna pozicija.
     return polys, warnings
+
+
+def export_nesting_dxf(filename, result):
+    """Izvezi raspored jednog lima u DXF-u, u milimetrima."""
+    doc = ezdxf.new("R2010")
+    doc.units = ezdxf.units.MM
+    msp = doc.modelspace()
+    sheet = result["sheet"]
+    width, height = float(sheet["width"]), float(sheet["height"])
+    doc.layers.new("LIM", dxfattribs={"color": 8})
+    doc.layers.new("REZANJE", dxfattribs={"color": 1})
+    # Granica lima je na posebnom sloju i može se isključiti u CAM programu.
+    msp.add_lwpolyline(
+        [(0, 0), (width, 0), (width, height), (0, height)],
+        close=True, dxfattribs={"layer": "LIM"}
+    )
+    for item in result["placed"]:
+        poly = item["polygon"]
+        attrs = {"layer": "REZANJE"}
+        msp.add_lwpolyline(list(poly.exterior.coords)[:-1], close=True, dxfattribs=attrs)
+        for ring in poly.interiors:
+            msp.add_lwpolyline(list(ring.coords)[:-1], close=True, dxfattribs=attrs)
+    doc.saveas(filename)
