@@ -75,7 +75,7 @@ public partial class MainWindow : Window
                     if (summary.Count == 0)
                         throw new InvalidDataException("DXF je otvoren, ali ne sadrži entitete u Model Space-u.");
 
-                    var preview = DxfPartFile.CreatePreview(fullPath, out var lengthMm, out var widthMm, out var hasClosedContour);
+                    var preview = DxfPartFile.CreatePreview(fullPath, out var lengthMm, out var widthMm, out var hasClosedContour, out var contours);
                     _parts.Add(new DxfPartFile(
                         _parts.Count + 1,
                         Path.GetFileNameWithoutExtension(fullPath),
@@ -86,7 +86,8 @@ public partial class MainWindow : Window
                         preview,
                         lengthMm,
                         widthMm,
-                        hasClosedContour));
+                        hasClosedContour,
+                        contours));
                     imported++;
                 }
                 catch (Exception ex)
@@ -386,6 +387,8 @@ public sealed class DxfPartFile
     public double LengthMm { get; set; }
     public double WidthMm { get; set; }
     public bool HasClosedContour { get; set; }
+    [JsonIgnore]
+    public List<List<Point>> Contours { get; set; } = new();
     public string ValidationStatus { get; set; } = "PROVJERA";
     public string ValidationMessage { get; set; } = "";
     [JsonIgnore]
@@ -394,12 +397,13 @@ public sealed class DxfPartFile
         ? $"{Bytes / 1024.0:0.0} KB"
         : $"{Bytes / 1024.0 / 1024.0:0.00} MB";
 
-    public DxfPartFile(int number, string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage, double lengthMm, double widthMm, bool hasClosedContour)
+    public DxfPartFile(int number, string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage, double lengthMm, double widthMm, bool hasClosedContour, List<List<Point>> contours)
     {
         Number = number;
         LengthMm = lengthMm;
         WidthMm = widthMm;
         HasClosedContour = hasClosedContour;
+        Contours = contours;
         FileName = fileName;
         FullPath = fullPath;
         EntityCount = entityCount;
@@ -408,11 +412,12 @@ public sealed class DxfPartFile
         PreviewImage = previewImage;
     }
 
-    public static ImageSource? CreatePreview(string path, out double lengthMm, out double widthMm, out bool hasClosedContour)
+    public static ImageSource? CreatePreview(string path, out double lengthMm, out double widthMm, out bool hasClosedContour, out List<List<Point>> contours)
     {
         lengthMm = 0;
         widthMm = 0;
         hasClosedContour = false;
+        contours = new List<List<Point>>();
         try
         {
             var file = DxfFile.Load(path);
@@ -490,18 +495,8 @@ public sealed class DxfPartFile
                 }
                 paths.Add(points);
             }
-            if (lineSegments.Count > 0 && !hasClosedContour)
-            {
-                var degrees = new Dictionary<string, int>();
-                string Key(Point p) => $"{Math.Round(p.X, 2):0.00}|{Math.Round(p.Y, 2):0.00}";
-                foreach (var segment in lineSegments)
-                {
-                    var ka = Key(segment.A); var kb = Key(segment.B);
-                    degrees[ka] = degrees.GetValueOrDefault(ka) + 1;
-                    degrees[kb] = degrees.GetValueOrDefault(kb) + 1;
-                }
-                hasClosedContour = degrees.Count >= 3 && degrees.Values.All(v => v == 2);
-            }
+            contours = StitchClosedPaths(paths);
+            hasClosedContour = contours.Count > 0;
             var all = paths.SelectMany(p => p).ToList();
             if (all.Count == 0) return null;
             var minX = all.Min(p => p.X); var maxX = all.Max(p => p.X);
@@ -535,6 +530,53 @@ public sealed class DxfPartFile
             return bitmap;
         }
         catch { return null; }
+    }
+
+
+    private static List<List<Point>> StitchClosedPaths(List<List<Point>> source)
+    {
+        const double tolerance = 0.75;
+        var pending = source.Where(p => p.Count >= 2).Select(p => new List<Point>(p)).ToList();
+        var closed = new List<List<Point>>();
+        bool Near(Point a, Point b) => Math.Abs(a.X-b.X) <= tolerance && Math.Abs(a.Y-b.Y) <= tolerance;
+        for (int i = pending.Count - 1; i >= 0; i--)
+        {
+            var p = pending[i];
+            if (Near(p[0], p[^1]))
+            {
+                p[^1] = p[0];
+                if (p.Count >= 4) closed.Add(p);
+                pending.RemoveAt(i);
+            }
+        }
+        while (pending.Count > 0)
+        {
+            var chain = pending[0];
+            pending.RemoveAt(0);
+            bool changed = true;
+            while (changed && !Near(chain[0], chain[^1]))
+            {
+                changed = false;
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    var p = pending[i];
+                    if (Near(chain[^1], p[0])) chain.AddRange(p.Skip(1));
+                    else if (Near(chain[^1], p[^1])) { p.Reverse(); chain.AddRange(p.Skip(1)); }
+                    else if (Near(chain[0], p[^1])) chain.InsertRange(0, p.Take(p.Count-1));
+                    else if (Near(chain[0], p[0])) { p.Reverse(); chain.InsertRange(0, p.Take(p.Count-1)); }
+                    else continue;
+                    pending.RemoveAt(i);
+                    changed = true;
+                    break;
+                }
+            }
+            if (Near(chain[0], chain[^1]) && chain.Count >= 4)
+            {
+                chain[^1] = chain[0];
+                closed.Add(chain);
+            }
+        }
+        return closed;
     }
 
     private static List<Point> SampleSplineControlPoints(object spline)
