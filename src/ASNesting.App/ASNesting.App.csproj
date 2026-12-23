@@ -11,5 +11,6 @@
   <ItemGroup>
     <PackageReference Include="IxMilia.Dxf" Version="0.8.4" />
     <PackageReference Include="PdfSharp" Version="1.50.5147" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
   </ItemGroup>
 </Project>
