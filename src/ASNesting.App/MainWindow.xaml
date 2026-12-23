@@ -82,6 +82,15 @@
                                 </WrapPanel>
                             </StackPanel>
                             <DataGrid x:Name="PartsGrid" SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False" CellEditEnding="PartsGrid_CellEditEnding">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ValidationStatus}" Value="GREŠKA"><Setter Property="Background" Value="#FDE8E7"/><Setter Property="Foreground" Value="#922B21"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding ValidationStatus}" Value="NE STANE"><Setter Property="Background" Value="#FFF1D6"/><Setter Property="Foreground" Value="#805500"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding ValidationStatus}" Value="U REDU"><Setter Property="Background" Value="#EAF5EC"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="No." Binding="{Binding Number}" IsReadOnly="True" Width="42"/>
                                     <DataGridTextColumn Header="Name" Binding="{Binding FileName}" IsReadOnly="True" Width="1.5*"/>
@@ -89,6 +98,8 @@
                                     <DataGridTextColumn Header="Priority" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="65"/>
                                     <DataGridTextColumn Header="Length" Binding="{Binding LengthMm, StringFormat={}{0:0.##}}" IsReadOnly="True" Width="78"/>
                                     <DataGridTextColumn Header="Width" Binding="{Binding WidthMm, StringFormat={}{0:0.##}}" IsReadOnly="True" Width="72"/>
+                                    <DataGridTextColumn Header="Provjera" Binding="{Binding ValidationStatus}" IsReadOnly="True" Width="105"/>
+                                    <DataGridTextColumn Header="Problem" Binding="{Binding ValidationMessage}" IsReadOnly="True" Width="1.2*"/>
                                     <DataGridTemplateColumn Header="Preview" Width="92" IsReadOnly="True">
                                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
                                             <Border Background="#F5F7FA" BorderBrush="#E4E9EF" BorderThickness="1" CornerRadius="3" Padding="2" Margin="2">
