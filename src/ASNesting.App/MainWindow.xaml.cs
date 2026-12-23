@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
 using IxMilia.Dxf;
-using IxMilia.Dxf.Entities;
 
 namespace ASNesting;
 
@@ -15,78 +15,162 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         PartsGrid.ItemsSource = _parts;
+        UpdateSummary();
     }
 
-    private void ImportDxf_Click(object sender, RoutedEventArgs e)
+    private async void ImportDxf_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "DXF crteži (*.dxf)|*.dxf", Multiselect = true };
+        var dialog = new OpenFileDialog
+        {
+            Title = "Odaberite DXF pozicije",
+            Filter = "DXF crteži (*.dxf)|*.dxf|Svi fajlovi (*.*)|*.*",
+            Multiselect = true,
+            CheckFileExists = true
+        };
         if (dialog.ShowDialog() != true) return;
 
-        foreach (var path in dialog.FileNames)
+        ImportButton.IsEnabled = false;
+        StatusText.Text = "Provjeravam i učitavam DXF fajlove…";
+        var imported = 0;
+        var skipped = 0;
+        var errors = new List<string>();
+
+        try
         {
-            try
+            foreach (var path in dialog.FileNames)
             {
-                var drawing = DxfFile.Load(path);
-                _parts.Add(new DxfPartFile(Path.GetFileName(path), drawing.Entities.Count, new FileInfo(path).Length));
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ne mogu otvoriti DXF fajl:\n{path}\n\n{ex.Message}", "DXF greška",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                var fullPath = Path.GetFullPath(path);
+                if (_parts.Any(p => string.Equals(p.FullPath, fullPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                try
+                {
+                    var info = new FileInfo(fullPath);
+                    if (!info.Exists || info.Length == 0)
+                        throw new InvalidDataException("Fajl je prazan ili nije dostupan.");
+
+                    // DXF parsiranje se izvršava van UI niti kako veći crteži ne bi blokirali prozor.
+                    var summary = await Task.Run(() =>
+                    {
+                        var drawing = DxfFile.Load(fullPath);
+                        var entities = drawing.Entities.ToList();
+                        var supported = entities
+                            .GroupBy(e => e.GetType().Name)
+                            .OrderBy(g => g.Key)
+                            .Select(g => $"{g.Key}: {g.Count()}")
+                            .ToList();
+                        return (Count: entities.Count, Types: string.Join(", ", supported));
+                    });
+
+                    if (summary.Count == 0)
+                        throw new InvalidDataException("DXF je otvoren, ali ne sadrži entitete u Model Space-u.");
+
+                    _parts.Add(new DxfPartFile(
+                        Path.GetFileNameWithoutExtension(fullPath),
+                        fullPath,
+                        summary.Count,
+                        info.Length,
+                        summary.Types));
+                    imported++;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{Path.GetFileName(path)}: {ex.Message}");
+                }
             }
         }
-        StatusText.Text = $"Učitano DXF fajlova: {_parts.Count}.";
+        finally
+        {
+            ImportButton.IsEnabled = true;
+            UpdateSummary();
+        }
+
+        StatusText.Text = $"Uvezeno: {imported} | Preskočeno: {skipped} | Greške: {errors.Count}.";
+        if (errors.Count > 0)
+        {
+            var message = string.Join(Environment.NewLine + Environment.NewLine, errors.Take(12));
+            if (errors.Count > 12) message += Environment.NewLine + $"… i još {errors.Count - 12} grešaka.";
+            MessageBox.Show("Neki DXF fajlovi nisu uvezeni:" + Environment.NewLine + Environment.NewLine + message,
+                "ASNesting – provjera DXF-a", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        else if (imported > 0)
+        {
+            MessageBox.Show($"Uspješno je učitano {imported} DXF fajlova. Unesite količinu za svaku poziciju u tabeli.",
+                "Uvoz završen", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     private void RemoveSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (PartsGrid.SelectedItem is DxfPartFile selected) _parts.Remove(selected);
-        StatusText.Text = $"U listi je {_parts.Count} DXF fajlova.";
+        var selected = PartsGrid.SelectedItems.Cast<DxfPartFile>().ToList();
+        foreach (var item in selected) _parts.Remove(item);
+        UpdateSummary();
+        StatusText.Text = selected.Count == 0 ? "Nije odabrana nijedna pozicija." : $"Uklonjeno pozicija: {selected.Count}.";
     }
 
     private void SaveList_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Filter = "ASNesting lista (*.json)|*.json", FileName = "ASNesting_projekat.json" };
+        if (_parts.Count == 0)
+        {
+            MessageBox.Show("Lista je prazna. Prvo uvezite DXF pozicije.", "ASNesting");
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Sačuvaj ASNesting projekat",
+            Filter = "ASNesting projekat (*.json)|*.json",
+            FileName = "ASNesting_projekat.json"
+        };
         if (dialog.ShowDialog() != true) return;
-        var json = System.Text.Json.JsonSerializer.Serialize(_parts, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(dialog.FileName, json);
-        StatusText.Text = "Lista projekta je sačuvana.";
+
+        var project = new
+        {
+            Version = 1,
+            Created = DateTimeOffset.Now,
+            Parts = _parts
+        };
+        File.WriteAllText(dialog.FileName,
+            JsonSerializer.Serialize(project, new JsonSerializerOptions { WriteIndented = true }));
+        StatusText.Text = "Projekat je sačuvan.";
     }
 
     private void ExportDxf_Click(object sender, RoutedEventArgs e)
     {
-        if (_parts.Count == 0)
-        {
-            MessageBox.Show("Prvo uvezite barem jedan DXF fajl.", "ASNesting");
-            return;
-        }
+        MessageBox.Show(
+            "Automatski nesting i izvoz stvarnih složenih kontura još nisu implementirani. Ova funkcija trenutno nije dostupna za proizvodnju.",
+            "ASNesting – funkcija u razvoju", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
 
-        if (!double.TryParse(SheetWidth.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width) ||
-            !double.TryParse(SheetHeight.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var height) ||
-            width <= 0 || height <= 0)
-        {
-            MessageBox.Show("Unesite ispravne dimenzije lima u milimetrima.", "Neispravne dimenzije");
-            return;
-        }
-
-        var dialog = new SaveFileDialog { Filter = "DXF crtež (*.dxf)|*.dxf", FileName = "ASNesting_prazan_raspored.dxf" };
-        if (dialog.ShowDialog() != true) return;
-
-        // DXF testni izlaz: jasna granica lima na zasebnom sloju.
-        // Ne predstavlja automatski raspored dijelova; CAM operater treba isključiti sloj LIM.
-        var output = new DxfFile();
-        output.Entities.Add(new DxfLine(new DxfPoint(0, 0, 0), new DxfPoint(width, 0, 0)) { Layer = "LIM" });
-        output.Entities.Add(new DxfLine(new DxfPoint(width, 0, 0), new DxfPoint(width, height, 0)) { Layer = "LIM" });
-        output.Entities.Add(new DxfLine(new DxfPoint(width, height, 0), new DxfPoint(0, height, 0)) { Layer = "LIM" });
-        output.Entities.Add(new DxfLine(new DxfPoint(0, height, 0), new DxfPoint(0, 0, 0)) { Layer = "LIM" });
-        output.Save(dialog.FileName);
-        StatusText.Text = "DXF testni fajl je izvezen (samo granica lima, bez raspoređenih dijelova).";
-        MessageBox.Show("Izvezen je DXF sa granicom lima na sloju LIM. Ovo još nije nesting rezultat i ne treba ga slati na rezanje.",
-            "DXF testni izvoz", MessageBoxButton.OK, MessageBoxImage.Information);
+    private void UpdateSummary()
+    {
+        PositionCountText.Text = _parts.Count.ToString();
+        RequestedCountText.Text = _parts.Sum(p => Math.Max(0, p.Quantity)).ToString();
+        EntityCountText.Text = _parts.Sum(p => p.EntityCount).ToString();
     }
 }
 
-public sealed record DxfPartFile(string FileName, int EntityCount, long Bytes)
+public sealed class DxfPartFile
 {
-    public string FileSize => Bytes < 1024 * 1024 ? $"{Bytes / 1024.0:0.0} KB" : $"{Bytes / 1024.0 / 1024.0:0.00} MB";
+    public string FileName { get; set; }
+    public string FullPath { get; set; }
+    public int EntityCount { get; set; }
+    public long Bytes { get; set; }
+    public string EntitySummary { get; set; }
+    public int Quantity { get; set; } = 1;
+    public string FileSize => Bytes < 1024 * 1024
+        ? $"{Bytes / 1024.0:0.0} KB"
+        : $"{Bytes / 1024.0 / 1024.0:0.00} MB";
+
+    public DxfPartFile(string fileName, string fullPath, int entityCount, long bytes, string entitySummary)
+    {
+        FileName = fileName;
+        FullPath = fullPath;
+        EntityCount = entityCount;
+        Bytes = bytes;
+        EntitySummary = entitySummary;
+    }
 }
