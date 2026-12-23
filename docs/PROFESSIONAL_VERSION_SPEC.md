@@ -22,6 +22,13 @@ PDF mora biti jednostavan, pregledan i praktičan za rad pored CNC mašine. Najv
 8. Ako se koristi više limova, svaki lim mora imati vlastiti numerisani crtež i vlastitu legendu. Ne smije se izostaviti nijedan korišteni lim.
 
 
+### Obavezni grafički prikaz svakog lima (prema PDF uzorku)
+Za svaki layout PDF mora prikazati stvarni pravougaoni lim i **stvarne DXF konture svih pozicija nacrtane unutar lima na njihovim izračunatim mjestima i orijentacijama**. Ne koristiti simboličke blokove, apstraktne oznake, tekstualni prikaz ili samo tabelu. Crtež mora pokazivati granicu lima i kompletan raspored dijelova proporcionalno i dovoljno veliko za čitanje pri štampi.
+- Svaka nacrtana instanca dijela mora imati redni broj pozicije upisan unutar konture kad god je moguće; za male konture broj se smješta uz konturu tankom pokaznom linijom, bez preklapanja.
+- Ispod svakog crteža ide zasebna legenda za taj lim: redni broj, naziv/oznaka pozicije i broj komada te pozicije na tom konkretnom limu.
+- Crtež i legenda moraju se generisati iz istih podataka stvarnog nesting rezultata.
+- Ako se isti layout ponavlja na više identičnih limova, navesti koliko limova predstavlja; količina u legendi je količina na jednom takvom limu.
+
 ### Važno pravilo za količinu u legendi pojedinačnog lima
 Količina u legendi ispod crteža **uvijek predstavlja broj komada te pozicije koji se fizički nalaze baš na tom prikazanom limu**, a ne ukupnu količinu iz cijelog projekta.
 
