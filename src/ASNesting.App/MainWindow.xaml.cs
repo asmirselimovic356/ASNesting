@@ -442,6 +442,12 @@ public sealed class DxfPartFile
                         {
                             var a0 = start * Math.PI / 180.0;
                             var a1 = end * Math.PI / 180.0;
+                            lineSegments.Add((new Point(center.Value.X + radius * Math.Cos(a0), center.Value.Y + radius * Math.Sin(a0)), new Point(center.Value.X + radius * Math.Cos(a1), center.Value.Y + radius * Math.Sin(a1))));
+                        }
+                        else
+                        {
+                            var a0 = start * Math.PI / 180.0;
+                            var a1 = end * Math.PI / 180.0;
                             var p0 = new Point(center.Value.X + radius * Math.Cos(a0), center.Value.Y + radius * Math.Sin(a0));
                             var p1 = new Point(center.Value.X + radius * Math.Cos(a1), center.Value.Y + radius * Math.Sin(a1));
                             // ARC endpoints are part of a connected outer profile or a paired hole circle.
@@ -457,6 +463,11 @@ public sealed class DxfPartFile
                         paths.Add(points);
                         lineSegments.Add((points[0], points[^1]));
                     }
+                }
+                else if (type == "DxfSpline")
+                {
+                    var points = SampleSplineControlPoints(entity);
+                    if (points.Count > 1) { paths.Add(points); lineSegments.Add((points[0], points[^1])); }
                 }
                 else if (type.Contains("Polyline"))
                 {
@@ -484,6 +495,7 @@ public sealed class DxfPartFile
             {
                 var points = new List<Point>();
                 var sweep = circle.End - circle.Start;
+                if (sweep <= 0) sweep += 360.0;
                 var count = Math.Max(12, (int)(Math.Abs(sweep) / 7.5));
                 for (var i = 0; i <= count; i++)
                 {
@@ -585,6 +597,30 @@ public sealed class DxfPartFile
             result.Add(controls[^1]);
         }
         return result;
+    }
+
+    private static List<Point> SampleSplineControlPoints(object spline)
+    {
+        var type = spline.GetType();
+        var value = type.GetProperty("ControlPoints")?.GetValue(spline) ?? type.GetProperty("ControlPoints3D")?.GetValue(spline);
+        var points = new List<Point>();
+        if (value is System.Collections.IEnumerable items)
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+                var x = item.GetType().GetProperty("X")?.GetValue(item);
+                var y = item.GetType().GetProperty("Y")?.GetValue(item);
+                if (x != null && y != null) points.Add(new Point(Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture), Convert.ToDouble(y, System.Globalization.CultureInfo.InvariantCulture)));
+            }
+        if (points.Count != 4) return points;
+        var sampled = new List<Point>();
+        for (var i = 0; i <= 100; i++)
+        {
+            var t = i / 100.0; var u = 1 - t;
+            sampled.Add(new Point(u*u*u*points[0].X + 3*u*u*t*points[1].X + 3*u*t*t*points[2].X + t*t*t*points[3].X,
+                                  u*u*u*points[0].Y + 3*u*u*t*points[1].Y + 3*u*t*t*points[2].Y + t*t*t*points[3].Y));
+        }
+        return sampled;
     }
 
     private static Point? ReadPoint(object source, string property)
