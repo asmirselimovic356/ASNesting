@@ -75,7 +75,7 @@ public partial class MainWindow : Window
                     if (summary.Count == 0)
                         throw new InvalidDataException("DXF je otvoren, ali ne sadrži entitete u Model Space-u.");
 
-                    var preview = DxfPartFile.CreatePreview(fullPath, out var lengthMm, out var widthMm);
+                    var preview = DxfPartFile.CreatePreview(fullPath, out var lengthMm, out var widthMm, out var hasClosedContour);
                     _parts.Add(new DxfPartFile(
                         _parts.Count + 1,
                         Path.GetFileNameWithoutExtension(fullPath),
@@ -85,7 +85,8 @@ public partial class MainWindow : Window
                         summary.Types,
                         preview,
                         lengthMm,
-                        widthMm));
+                        widthMm,
+                        hasClosedContour));
                     imported++;
                 }
                 catch (Exception ex)
@@ -195,7 +196,7 @@ public partial class MainWindow : Window
     private static double ParsePositive(string value, double fallback) => double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out var n) && n > 0 ? n : fallback;
 
     private void PartsGrid_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e) => Dispatcher.BeginInvoke(UpdateSummary);
-    private void SheetsGrid_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e) => Dispatcher.BeginInvoke(UpdateSheetSummary);
+    private void SheetsGrid_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e) => Dispatcher.BeginInvoke(() => { UpdateSheetSummary(); ValidateAllParts(); });
 
     private void ExportDxf_Click(object sender, RoutedEventArgs e)
     {
@@ -210,9 +211,30 @@ public partial class MainWindow : Window
         RequestedCountText.Text = _parts.Sum(p => Math.Max(0, p.Quantity)).ToString();
         EntityCountText.Text = _parts.Sum(p => p.EntityCount).ToString();
         UpdateSheetSummary();
+        ValidateAllParts();
     }
 
     private void UpdateSheetSummary() => SheetInventorySummary.Text = "Limova na stanju: " + _sheets.Sum(s => Math.Max(0, s.AvailableCount)) + " | Formata: " + _sheets.Count;
+
+    private void ValidateAllParts()
+    {
+        foreach (var part in _parts)
+        {
+            if (!part.HasClosedContour)
+            {
+                part.ValidationStatus = "GREŠKA";
+                part.ValidationMessage = "Kontura nije zatvorena ili nije prepoznata.";
+                continue;
+            }
+            var margin = ParsePositive(MarginBox.Text, 0);
+            var fits = _sheets.Any(sheet => sheet.AvailableCount > 0 &&
+                ((part.LengthMm + 2 * margin <= sheet.WidthMm && part.WidthMm + 2 * margin <= sheet.HeightMm) ||
+                 (part.LengthMm + 2 * margin <= sheet.HeightMm && part.WidthMm + 2 * margin <= sheet.WidthMm)));
+            part.ValidationStatus = fits ? "U REDU" : "NE STANE";
+            part.ValidationMessage = fits ? "Može stati na ponuđeni lim." : "Prevelika za sve ponuđene limove.";
+        }
+        PartsGrid.Items.Refresh();
+    }
 }
 
 public sealed class SheetStock
@@ -238,17 +260,21 @@ public sealed class DxfPartFile
     public int Priority { get; set; } = 0;
     public double LengthMm { get; set; }
     public double WidthMm { get; set; }
+    public bool HasClosedContour { get; set; }
+    public string ValidationStatus { get; set; } = "PROVJERA";
+    public string ValidationMessage { get; set; } = "";
     [JsonIgnore]
     public ImageSource? PreviewImage { get; set; }
     public string FileSize => Bytes < 1024 * 1024
         ? $"{Bytes / 1024.0:0.0} KB"
         : $"{Bytes / 1024.0 / 1024.0:0.00} MB";
 
-    public DxfPartFile(int number, string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage, double lengthMm, double widthMm)
+    public DxfPartFile(int number, string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage, double lengthMm, double widthMm, bool hasClosedContour)
     {
         Number = number;
         LengthMm = lengthMm;
         WidthMm = widthMm;
+        HasClosedContour = hasClosedContour;
         FileName = fileName;
         FullPath = fullPath;
         EntityCount = entityCount;
@@ -257,15 +283,17 @@ public sealed class DxfPartFile
         PreviewImage = previewImage;
     }
 
-    public static ImageSource? CreatePreview(string path, out double lengthMm, out double widthMm)
+    public static ImageSource? CreatePreview(string path, out double lengthMm, out double widthMm, out bool hasClosedContour)
     {
         lengthMm = 0;
         widthMm = 0;
+        hasClosedContour = false;
         try
         {
             var file = DxfFile.Load(path);
             var paths = new List<List<Point>>();
             var circles = new List<(Point Center, double Radius, double Start, double End)>();
+            var lineSegments = new List<(Point A, Point B)>();
             foreach (var entity in file.Entities)
             {
                 var type = entity.GetType().Name;
@@ -273,7 +301,7 @@ public sealed class DxfPartFile
                 {
                     var p1 = ReadPoint(entity, "P1");
                     var p2 = ReadPoint(entity, "P2");
-                    if (p1.HasValue && p2.HasValue) paths.Add(new() { p1.Value, p2.Value });
+                    if (p1.HasValue && p2.HasValue) { paths.Add(new() { p1.Value, p2.Value }); lineSegments.Add((p1.Value, p2.Value)); }
                 }
                 else if (type == "DxfCircle" || type == "DxfArc")
                 {
@@ -284,6 +312,7 @@ public sealed class DxfPartFile
                         var start = type == "DxfArc" ? ReadNumber(entity, "StartAngle") : 0;
                         var end = type == "DxfArc" ? ReadNumber(entity, "EndAngle") : 360;
                         circles.Add((center.Value, radius, start, end));
+                        if (type == "DxfCircle") hasClosedContour = true;
                     }
                 }
                 else if (type.Contains("Polyline"))
@@ -300,7 +329,12 @@ public sealed class DxfPartFile
                             points.Add(point.Value);
                         }
                     }
-                    if (points.Count > 1) paths.Add(points);
+                    if (points.Count > 1)
+                    {
+                        paths.Add(points);
+                        var closedValue = entity.GetType().GetProperty("IsClosed")?.GetValue(entity) ?? entity.GetType().GetProperty("Closed")?.GetValue(entity);
+                        if (closedValue is bool closed && closed) hasClosedContour = true;
+                    }
                 }
             }
             foreach (var circle in circles)
@@ -314,6 +348,18 @@ public sealed class DxfPartFile
                     points.Add(new Point(circle.Center.X + circle.Radius * Math.Cos(angle), circle.Center.Y + circle.Radius * Math.Sin(angle)));
                 }
                 paths.Add(points);
+            }
+            if (lineSegments.Count > 0 && !hasClosedContour)
+            {
+                var degrees = new Dictionary<string, int>();
+                string Key(Point p) => $"{Math.Round(p.X, 2):0.00}|{Math.Round(p.Y, 2):0.00}";
+                foreach (var segment in lineSegments)
+                {
+                    var ka = Key(segment.A); var kb = Key(segment.B);
+                    degrees[ka] = degrees.GetValueOrDefault(ka) + 1;
+                    degrees[kb] = degrees.GetValueOrDefault(kb) + 1;
+                }
+                hasClosedContour = degrees.Count >= 3 && degrees.Values.All(v => v == 2);
             }
             var all = paths.SelectMany(p => p).ToList();
             if (all.Count == 0) return null;
