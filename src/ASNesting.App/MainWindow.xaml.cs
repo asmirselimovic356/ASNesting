@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private readonly ObservableCollection<DxfPartFile> _parts = new();
     private readonly ObservableCollection<SheetStock> _sheets = new();
+    private List<TestSheetResult> _lastNestingResults = new();
 
     public MainWindow()
     {
@@ -140,6 +141,7 @@ public partial class MainWindow : Window
             .OrderByDescending(p => p.Priority).ThenByDescending(p => p.LengthMm * p.WidthMm)
             .Select(p => new RemainingPart { Part = p, Count = p.Quantity }).ToList();
         var results = new List<TestSheetResult>();
+        _lastNestingResults = results;
         var margin = ParsePositive(MarginBox.Text, 0);
         var gap = ParsePositive(PartGapBox.Text, 0);
         var stock = _sheets.Where(s => s.AvailableCount > 0 && s.WidthMm > 0 && s.HeightMm > 0).ToList();
@@ -160,12 +162,12 @@ public partial class MainWindow : Window
                         var outline = item.Part.Contours.OrderByDescending(PolygonArea).FirstOrDefault();
                         if (outline == null || !PolygonNesting.TryPlace(outline, sheetType.WidthMm, sheetType.HeightMm,
                                 margin, gap, result.Placements.Select(p => p.Polygon).ToList(),
-                                out var placedPolygon, out var x, out var y, out var w, out var h))
+                                out var placedPolygon, out var x, out var y, out var w, out var h, out var rotation))
                             continue;
                         result.Placements.Add(new TestPlacement
                         {
                             Part = item.Part, X = x, Y = y, Width = w, Height = h,
-                            Polygon = placedPolygon
+                            Polygon = placedPolygon, RotationDegrees = rotation
                         });
                         item.Count--;
                         progress = true;
@@ -255,7 +257,7 @@ public partial class MainWindow : Window
     private sealed class TestPlacement
     {
         public DxfPartFile Part { get; set; } = null!; public double X { get; set; } public double Y { get; set; }
-        public double Width { get; set; } public double Height { get; set; } public bool Rotated { get; set; } public List<Point> Polygon { get; set; } = new();
+        public double Width { get; set; } public double Height { get; set; } public bool Rotated { get; set; } public int RotationDegrees { get; set; } public List<Point> Polygon { get; set; } = new();
     }
 
     private void RemovePartRow_Click(object sender, RoutedEventArgs e)
@@ -342,10 +344,65 @@ public partial class MainWindow : Window
 
     private void ExportDxf_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(
-            "Automatski nesting i izvoz stvarnih složenih kontura još nisu implementirani. Ova funkcija trenutno nije dostupna za proizvodnju.",
-            "ASNesting – funkcija u razvoju", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (NestingPreviewPanel.Items.Count == 0)
+        {
+            MessageBox.Show("Prvo pokrenite nesting kako bi postojao raspored za izvoz.", "ASNesting");
+            return;
+        }
+        var dialog = new SaveFileDialog { Title = "Izvezi nesting u DXF", Filter = "DXF crtež (*.dxf)|*.dxf", FileName = "ASNesting_nesting.dxf" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var lines = new List<string>
+            {
+                "0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","4",
+                "0","ENDSEC","0","SECTION","2","TABLES","0","TABLE","2","LAYER","70","1",
+                "0","LAYER","2","CUT","70","0","62","7","6","CONTINUOUS","0","ENDTAB","0","ENDSEC",
+                "0","SECTION","2","ENTITIES"
+            };
+            int exported = 0;
+            foreach (var sheet in _lastNestingResults)
+            foreach (var placement in sheet.Placements)
+            {
+                var sourceOuter = placement.Part.Contours.OrderByDescending(PolygonArea).FirstOrDefault();
+                if (sourceOuter == null) continue;
+                var minX = sourceOuter.Select(pt => RotateForExport(pt, placement.RotationDegrees).X).Min();
+                var minY = sourceOuter.Select(pt => RotateForExport(pt, placement.RotationDegrees).Y).Min();
+                foreach (var contour in placement.Part.Contours)
+                {
+                    var points = contour.Select(pt =>
+                    {
+                        var rotated = RotateForExport(pt, placement.RotationDegrees);
+                        return new Point(rotated.X - minX + placement.X, rotated.Y - minY + placement.Y);
+                    }).ToList();
+                    if (points.Count < 4) continue;
+                    lines.AddRange(new[] { "0","LWPOLYLINE","100","AcDbEntity","8","CUT","100","AcDbPolyline","90", (points.Count-1).ToString(System.Globalization.CultureInfo.InvariantCulture),"70","1" });
+                    foreach (var pt in points.Take(points.Count - 1))
+                    {
+                        lines.Add("10"); lines.Add(pt.X.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+                        lines.Add("20"); lines.Add(pt.Y.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    exported++;
+                }
+            }
+            lines.AddRange(new[] { "0","ENDSEC","0","EOF" });
+            File.WriteAllText(dialog.FileName, string.Join(Environment.NewLine, lines), System.Text.Encoding.ASCII);
+            StatusText.Text = $"DXF izvezen: {exported} zatvorenih kontura.";
+            MessageBox.Show($"Izvezeno je {exported} kontura u DXF. Konture su na sloju CUT; prije rezanja provjerite crtež u CAM programu.", "DXF izvoz", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Izvoz nije uspio: " + ex.Message, "ASNesting", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
+
+    private static Point RotateForExport(Point p, int angle) => angle switch
+    {
+        90 => new Point(-p.Y, p.X),
+        180 => new Point(-p.X, -p.Y),
+        270 => new Point(p.Y, -p.X),
+        _ => p
+    };
 
     private void UpdateSummary()
     {
