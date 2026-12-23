@@ -10,11 +10,15 @@ namespace ASNesting;
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<DxfPartFile> _parts = new();
+    private readonly ObservableCollection<SheetStock> _sheets = new();
 
     public MainWindow()
     {
         InitializeComponent();
         PartsGrid.ItemsSource = _parts;
+        SheetsGrid.ItemsSource = _sheets;
+        _sheets.Add(new SheetStock(3000, 1500, 1, 3, "Čelik"));
+        _sheets.Add(new SheetStock(2500, 1250, 1, 3, "Čelik"));
         UpdateSummary();
     }
 
@@ -129,14 +133,34 @@ public partial class MainWindow : Window
 
         var project = new
         {
-            Version = 1,
+            Version = 2,
             Created = DateTimeOffset.Now,
-            Parts = _parts
+            MaterialSettings = new { Material = (MaterialBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(), ThicknessMm = ThicknessBox.Text, MarginMm = MarginBox.Text, GapMm = GapBox.Text },
+            Parts = _parts,
+            SheetStock = _sheets
         };
         File.WriteAllText(dialog.FileName,
             JsonSerializer.Serialize(project, new JsonSerializerOptions { WriteIndented = true }));
-        StatusText.Text = "Projekat je sačuvan.";
+        StatusText.Text = "Projekat je sačuvan zajedno sa listom limova i parametrima.";
     }
+
+    private void AddSheet_Click(object sender, RoutedEventArgs e)
+    {
+        _sheets.Add(new SheetStock(ParsePositive(SheetWidth.Text, 3000), ParsePositive(SheetHeight.Text, 1500), 1, ParsePositive(ThicknessBox.Text, 3), (MaterialBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString() ?? "Čelik"));
+        UpdateSheetSummary();
+        StatusText.Text = "Dodat je novi format lima. Unesite dimenzije i količinu na stanju.";
+    }
+
+    private void RemoveSheet_Click(object sender, RoutedEventArgs e)
+    {
+        if (SheetsGrid.SelectedItem is SheetStock selected) _sheets.Remove(selected);
+        UpdateSheetSummary();
+    }
+
+    private static double ParsePositive(string value, double fallback) => double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out var n) && n > 0 ? n : fallback;
+
+    private void PartsGrid_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e) => Dispatcher.BeginInvoke(UpdateSummary);
+    private void SheetsGrid_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e) => Dispatcher.BeginInvoke(UpdateSheetSummary);
 
     private void ExportDxf_Click(object sender, RoutedEventArgs e)
     {
@@ -150,7 +174,21 @@ public partial class MainWindow : Window
         PositionCountText.Text = _parts.Count.ToString();
         RequestedCountText.Text = _parts.Sum(p => Math.Max(0, p.Quantity)).ToString();
         EntityCountText.Text = _parts.Sum(p => p.EntityCount).ToString();
+        UpdateSheetSummary();
     }
+
+    private void UpdateSheetSummary() => SheetInventorySummary.Text = "Limova na stanju: " + _sheets.Sum(s => Math.Max(0, s.AvailableCount)) + " | Formata: " + _sheets.Count;
+}
+
+public sealed class SheetStock
+{
+    public double WidthMm { get; set; }
+    public double HeightMm { get; set; }
+    public int AvailableCount { get; set; }
+    public double ThicknessMm { get; set; }
+    public string Material { get; set; }
+    public SheetStock(double widthMm, double heightMm, int availableCount, double thicknessMm, string material)
+    { WidthMm = widthMm; HeightMm = heightMm; AvailableCount = availableCount; ThicknessMm = thicknessMm; Material = material; }
 }
 
 public sealed class DxfPartFile
