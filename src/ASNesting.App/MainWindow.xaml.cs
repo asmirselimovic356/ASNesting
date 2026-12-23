@@ -136,6 +136,20 @@ public partial class MainWindow : Window
             Version = 2,
             Created = DateTimeOffset.Now,
             MaterialSettings = new { Material = (MaterialBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString(), ThicknessMm = ThicknessBox.Text, MarginMm = MarginBox.Text, GapMm = GapBox.Text },
+            NestingSettings = new
+            {
+                Mode = SelectedText(NestingModeBox),
+                PartPartDistanceMm = PartGapBox.Text,
+                PartMaterialDistanceMm = EdgeDistanceBox.Text,
+                MirrorControl = SelectedText(MirrorControlBox),
+                RotationControl = SelectedText(RotationControlBox),
+                NestingInHoles = NestInHolesCheck.IsChecked == true,
+                StopWhenAllPartsNested = StopAllPartsCheck.IsChecked == true,
+                StopAtScrapLimit = StopScrapCheck.IsChecked == true,
+                ScrapLimitPercent = ScrapPercentBox.Text,
+                StopAtTimeout = StopTimeoutCheck.IsChecked == true,
+                TimeoutSeconds = TimeoutSecondsBox.Text
+            },
             Parts = _parts,
             SheetStock = _sheets
         };
@@ -143,6 +157,9 @@ public partial class MainWindow : Window
             JsonSerializer.Serialize(project, new JsonSerializerOptions { WriteIndented = true }));
         StatusText.Text = "Projekat je sačuvan zajedno sa listom limova i parametrima.";
     }
+
+    private static string? SelectedText(System.Windows.Controls.ComboBox combo) =>
+        (combo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content?.ToString();
 
     private void AddSheet_Click(object sender, RoutedEventArgs e)
     {
