@@ -41,7 +41,8 @@ internal static class PolygonNesting
 
             // Fine search step. The final decision always uses polygon collision tests.
             const double step = 5.0;
-            for (double y = margin; y + rh <= sheetHeight - margin + 1e-6; y += step)
+            bool foundOnThisOrientation = false;
+            for (double y = margin; y + rh <= sheetHeight - margin + 1e-6 && !foundOnThisOrientation; y += step)
             for (double x = margin; x + rw <= sheetWidth - margin + 1e-6; x += step)
             {
                 var candidate = rotated.Select(p => new Point(p.X + x, p.Y + y)).ToList();
@@ -54,7 +55,8 @@ internal static class PolygonNesting
                     best = candidate;
                     bx = x; by = y; bw = rw; bh = rh; bestAngle = angle;
                 }
-                break; // first valid x on this scan row is sufficient for this orientation
+                foundOnThisOrientation = true;
+                break; // first valid placement is lowest/leftmost for this orientation
             }
         }
 
@@ -75,6 +77,12 @@ internal static class PolygonNesting
     private static bool Collides(IReadOnlyList<Point> a, IReadOnlyList<Point> b, double gap)
     {
         if (a.Count < 3 || b.Count < 3) return true;
+        var aMinX = a.Min(p => p.X); var aMaxX = a.Max(p => p.X);
+        var aMinY = a.Min(p => p.Y); var aMaxY = a.Max(p => p.Y);
+        var bMinX = b.Min(p => p.X); var bMaxX = b.Max(p => p.X);
+        var bMinY = b.Min(p => p.Y); var bMaxY = b.Max(p => p.Y);
+        if (aMaxX + gap <= bMinX || bMaxX + gap <= aMinX ||
+            aMaxY + gap <= bMinY || bMaxY + gap <= aMinY) return false;
         if (a.Any(p => Inside(p, b)) || b.Any(p => Inside(p, a))) return true;
         for (int i = 0; i < a.Count - 1; i++)
         for (int j = 0; j < b.Count - 1; j++)
