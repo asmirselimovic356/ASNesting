@@ -152,7 +152,7 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                             <TextBlock x:Name="SheetInventorySummary" Text="Limova na stanju: 0" Foreground="#526174" FontSize="11" Margin="0,8,0,0"/>
-                            <Button Content="IZRADI NESTING / IZVOZ DXF" Click="ExportDxf_Click" Background="#DCE5ED" Foreground="#526174" Margin="0,16,0,0" IsEnabled="False"/>
+                            <Button Content="IZRADI NESTING / IZVOZ DXF" Click="ExportDxf_Click" Background="#DCE5ED" Foreground="#526174" Margin="0,16,0,0" IsEnabled="True"/>
                             <TextBlock Text="Ova komanda će biti aktivirana nakon što nesting i provjera geometrije budu implementirani i testirani." Foreground="#9A6B32" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
@@ -168,7 +168,7 @@
                                 <Button x:Name="StartNestingButton" Content="▶  POKRENI" Background="#1E5B85" Foreground="White" Click="StartNesting_Click"/>
                                 <Button Content="■  ZAUSTAVI" IsEnabled="False"/>
                                 <Button Content="PDF IZVJEŠTAJ" IsEnabled="False"/>
-                                <Button Content="IZVOZ DXF" IsEnabled="False" Margin="0"/>
+                                <Button Content="IZVOZ DXF" Click="ExportDxf_Click" IsEnabled="True" Margin="0"/>
                             </WrapPanel>
                         </Grid>
                         <UniformGrid Columns="5" Margin="0,0,0,14">
