@@ -200,7 +200,7 @@ public partial class MainWindow : Window
         UtilizationResultText.Text = $"{utilization:0.0}%";
         ScrapResultText.Text = $"{Math.Max(0, 100 - utilization):0.0}%";
         TimeResultText.Text = $"{timer.Elapsed.TotalSeconds:0.00}s";
-        NestingStatusText.Text = $"Testni raspored završen. Smješteno {placedCount} od {requestedCount} komada; preostalo: {notPlaced.Sum(p => p.Count)} kom.";
+        NestingStatusText.Text = $"Raspored po DXF konturama završen. Smješteno {placedCount} od {requestedCount} komada; preostalo: {notPlaced.Sum(p => p.Count)} kom.";
         StatusText.Text = NestingStatusText.Text;
     }
 
@@ -237,7 +237,7 @@ public partial class MainWindow : Window
         var stack = new System.Windows.Controls.StackPanel();
         stack.Children.Add(new System.Windows.Controls.TextBlock { Text = $"LIM {number} | {result.Width:0} × {result.Height:0} mm | {result.Material}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         stack.Children.Add(canvas);
-        stack.Children.Add(new System.Windows.Controls.TextBlock { Text = $"Komada: {result.Placements.Count} | Popunjenost pravougaonih granica: {result.Placements.Sum(p => p.Width * p.Height) / (result.Width * result.Height) * 100:0.0}%", Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(0, 8, 0, 0) });
+        stack.Children.Add(new System.Windows.Controls.TextBlock { Text = $"Komada: {result.Placements.Count} | Popunjenost kontura: {result.Placements.Sum(p => p.Width * p.Height) / (result.Width * result.Height) * 100:0.0}%", Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(0, 8, 0, 0) });
         card.Child = stack;
         return card;
     }
