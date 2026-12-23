@@ -7,6 +7,8 @@ using Microsoft.Win32;
 using IxMilia.Dxf;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using PdfSharp.Pdf;
+using PdfSharp.Drawing;
 
 namespace ASNesting;
 
@@ -393,6 +395,96 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show("Izvoz nije uspio: " + ex.Message, "ASNesting", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void PdfReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastNestingResults.Count == 0)
+        {
+            MessageBox.Show("Prvo pokrenite nesting kako bi postojao raspored za izvještaj.", "ASNesting");
+            return;
+        }
+        var dialog = new SaveFileDialog { Title = "Sačuvaj PDF izvještaj nestinga", Filter = "PDF dokument (*.pdf)|*.pdf", FileName = "ASNesting_izvjestaj.pdf" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var document = new PdfDocument();
+            document.Info.Title = "ASNesting – izvještaj nestinga";
+            var titleFont = new XFont("Arial", 15, XFontStyle.Bold);
+            var normalFont = new XFont("Arial", 9, XFontStyle.Regular);
+            var boldFont = new XFont("Arial", 9, XFontStyle.Bold);
+            var smallFont = new XFont("Arial", 7, XFontStyle.Regular);
+            int sheetNo = 0;
+            foreach (var sheet in _lastNestingResults)
+            {
+                sheetNo++;
+                var page = document.AddPage();
+                page.Size = PdfSharp.PageSize.A4;
+                page.Orientation = PdfSharp.PageOrientation.Landscape;
+                using var gfx = XGraphics.FromPdfPage(page);
+                gfx.DrawString($"ASNESTING – LIM {sheetNo}", titleFont, XBrushes.DarkSlateGray, new XRect(28, 20, 520, 26), XStringFormats.TopLeft);
+                gfx.DrawString($"{sheet.Width:0} × {sheet.Height:0} mm    |    {sheet.Material}", normalFont, XBrushes.DimGray, new XRect(28, 48, 520, 18), XStringFormats.TopLeft);
+
+                const double areaX = 28, areaY = 76, areaW = 535, areaH = 475;
+                var scale = Math.Min((areaW - 12) / sheet.Width, (areaH - 12) / sheet.Height);
+                var drawW = sheet.Width * scale;
+                var drawH = sheet.Height * scale;
+                var originX = areaX + (areaW - drawW) / 2;
+                var originY = areaY + (areaH - drawH) / 2;
+                gfx.DrawRectangle(XPens.DimGray, originX, originY, drawW, drawH);
+                var contourPen = new XPen(XColor.FromArgb(38, 91, 125), 0.75);
+                foreach (var placement in sheet.Placements)
+                {
+                    var sourceOuter = placement.Part.Contours.OrderByDescending(PolygonArea).FirstOrDefault();
+                    if (sourceOuter == null) continue;
+                    var minX = sourceOuter.Select(pt => RotateForExport(pt, placement.RotationDegrees).X).Min();
+                    var minY = sourceOuter.Select(pt => RotateForExport(pt, placement.RotationDegrees).Y).Min();
+                    foreach (var contour in placement.Part.Contours)
+                    {
+                        var pts = contour.Select(pt =>
+                        {
+                            var rotated = RotateForExport(pt, placement.RotationDegrees);
+                            var px = rotated.X - minX + placement.X;
+                            var py = rotated.Y - minY + placement.Y;
+                            return new XPoint(originX + px * scale, originY + drawH - py * scale);
+                        }).ToList();
+                        for (int i = 0; i < pts.Count - 1; i++)
+                            gfx.DrawLine(contourPen, pts[i], pts[i + 1]);
+                    }
+                    gfx.DrawString(placement.Part.Number.ToString(), boldFont, XBrushes.DarkRed,
+                        new XRect(originX + (placement.X + placement.Width / 2) * scale - 8,
+                                  originY + drawH - (placement.Y + placement.Height / 2) * scale - 7, 20, 14),
+                        XStringFormats.TopLeft);
+                }
+
+                const double legendX = 585;
+                gfx.DrawString("LEGENDA POZICIJA NA OVOM LIMU", boldFont, XBrushes.DarkSlateGray, new XRect(legendX, 78, 225, 20), XStringFormats.TopLeft);
+                gfx.DrawLine(XPens.LightGray, legendX, 100, 810, 100);
+                gfx.DrawString("ID", boldFont, XBrushes.Black, new XRect(legendX, 106, 25, 16), XStringFormats.TopLeft);
+                gfx.DrawString("POZICIJA", boldFont, XBrushes.Black, new XRect(legendX + 32, 106, 140, 16), XStringFormats.TopLeft);
+                gfx.DrawString("KOL.", boldFont, XBrushes.Black, new XRect(legendX + 185, 106, 35, 16), XStringFormats.TopLeft);
+                var rows = sheet.Placements.GroupBy(p => p.Part.Number).OrderBy(g => g.Key).ToList();
+                double rowY = 128;
+                foreach (var group in rows)
+                {
+                    gfx.DrawString(group.Key.ToString(), normalFont, XBrushes.Black, new XRect(legendX, rowY, 25, 15), XStringFormats.TopLeft);
+                    gfx.DrawString(group.First().Part.FileName, smallFont, XBrushes.Black, new XRect(legendX + 32, rowY, 145, 15), XStringFormats.TopLeft);
+                    gfx.DrawString(group.Count().ToString(), normalFont, XBrushes.Black, new XRect(legendX + 190, rowY, 30, 15), XStringFormats.TopLeft);
+                    rowY += 14;
+                    if (rowY > 535) break;
+                }
+                gfx.DrawLine(XPens.LightGray, legendX, 545, 810, 545);
+                gfx.DrawString($"Ukupno komada na limu: {sheet.Placements.Count}", boldFont, XBrushes.DarkSlateGray,
+                    new XRect(legendX, 550, 225, 18), XStringFormats.TopLeft);
+            }
+            document.Save(dialog.FileName);
+            StatusText.Text = "PDF izvještaj je sačuvan.";
+            MessageBox.Show("PDF izvještaj je napravljen. Svaki lim ima svoj crtež i legendu sa količinama na tom limu.", "ASNesting");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Izrada PDF izvještaja nije uspjela: " + ex.Message, "ASNesting", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
