@@ -8,26 +8,29 @@ Korisnik definiše biblioteku raspoloživih limova. Svaki tip lima sadrži naziv
 
 Optimizer treba razmatrati različite kombinacije formata i količina limova, a ne samo puniti limove zadanim redoslijedom. Primarni cilj je smjestiti sve tražene dijelove uz najmanji broj/trošak limova i najmanji otpad; izbor prioriteta treba biti jasan i podesiv. U obzir uzeti stvarne geometrije, rupe, rotacije, razmake, margine, materijal i debljinu. Prikazati korištene limove po tipu, raspored svakog lima, iskorištenje po limu i ukupno, bruto/neto površinu, otpad i nesmještene dijelove. Po mogućnosti ponuditi alternativne planove. Rezultat je heuristička optimizacija, ne matematička garancija globalnog optimuma.
 
-## PDF izvještaj – uzorak korisnika (3 stranice)
-Vizuelni stil treba biti čist, bijela podloga, sive zaobljene trake naslova sekcija, tanke horizontalne linije u tabelama i tehnički crteži rasporeda. Izvještaj treba slijediti strukturu dostavljenog PDF-a:
+## PDF izvještaj – obavezni zahtjevi korisnika
+PDF mora biti jednostavan, pregledan i praktičan za rad pored CNC mašine. Najvažniji dio izvještaja je **crtež svakog složenog lima sa jasno upisanim rednim brojevima pozicija i legendom ispod crteža**.
 
-### Stranica 1 – Summary i Material list
-- Zaglavlje sa datumom i logotipom/nazivom ASNesting.
-- Naslov „Nesting report“.
-- Summary: Number of sheets, Number of parts, Efficiency (%), Cutting length (mm), Nested area (m²).
-- Material list: Name, Length [mm], Height [mm], Quantity. Kod više formata prikazati svaki format i količinu.
+### Obavezno za svaki korišteni lim
+1. Veliki, čitljiv tehnički prikaz lima sa svim složenim konturama u stvarnom međusobnom rasporedu.
+2. Svaka pozicija na crtežu mora imati jasno vidljiv redni broj (Part ID), postavljen unutar konture kada ima mjesta; u malim dijelovima broj se postavlja uz konturu sa pokaznom linijom ili drugim čitljivim načinom.
+3. Brojevi na crtežu moraju se jednoznačno poklapati sa legendom/tabelom odmah ispod tog crteža.
+4. Legenda mora sadržavati najmanje: **Redni broj | Naziv pozicije (naziv DXF fajla ili naziv koji korisnik zada) | Količina**. Po potrebi dodati dimenzije.
+5. Brojevi moraju biti stabilni i dosljedni kroz cijeli projekat i PDF; ista pozicija uvijek ima isti ID na svim limovima, osim ako korisnik izričito izabere ID po pojedinačnom komadu.
+6. Kada se ista pozicija ponavlja više puta na jednom limu, svaki komad nosi isti ID pozicije; legenda prikazuje ukupan broj komada te pozicije na tom limu. Zbirna parts lista prikazuje ukupnu traženu i smještenu količinu.
+7. U izvještaju jasno prikazati iskorištenost tog lima i ukupnu iskorištenost, kako bi operater mogao brzo procijeniti raspored.
+8. Ako se koristi više limova, svaki lim mora imati vlastiti numerisani crtež i vlastitu legendu. Ne smije se izostaviti nijedan korišteni lim.
 
-### Stranica 2 – Layouts i Layout details
-- Sekcija Layouts sa grafičkim prikazom svakog rasporeda, jedan prikaz po korištenom limu ili grupi identičnih limova.
-- Dijelove označiti Part ID brojem, kao u uzorku.
-- Layout details: Sheet dimensions, Quantity, Efficiency, Cutting length.
-- Tabela pozicija: Part Id, Part name, Quantity.
+### Struktura izvještaja
+- **Summary:** broj limova, broj dijelova/komada, iskorištenost, ukupna dužina rezanja, površina dijelova i otpad.
+- **Material list:** format lima (dužina, visina), materijal/debljina i količina.
+- **Layouts:** jedan ili više prikaza svakog korištenog lima, sa ID oznakama na konturama.
+- **Layout details:** dimenzije lima, količina identičnih layouta, iskorištenost, dužina rezanja.
+- **Legenda ispod svakog layouta:** Redni broj, naziv pozicije, broj komada na tom limu (i po potrebi dimenzije).
+- **Parts list:** ukupni ID, naziv, tražena količina, smještena količina, dimenzije i mala srazmjerna slika stvarne DXF konture.
 
-### Stranica 3 – Parts list
-- Tabela: Part Id, Part name, Quantity, Length [mm], Height [mm], Preview.
-- Preview prikazuje malu srazmjernu konturu dijela, ne samo generički pravougaonik kada je dostupna stvarna DXF geometrija.
-
-Dodatno, kada se koristi više limova, izvještaj mora imati detalje za svaki korišteni format i svaki layout. Zbirni podaci moraju biti matematički usklađeni sa pojedinačnim listovima. Koristiti iste nazive polja kao u uzorku ili jasne prevode na bosanski; jezik izvještaja treba biti podesiv.
+### Vizuelni stil
+Bijela podloga, sive trake naslova sekcija, tanke horizontalne linije tabela, jasan tehnički crtež i font čitljiv pri štampanju. Ne zatrpavati izvještaj suvišnim ukrasima. Prioritet je da operater može bez zabune prepoznati svaku poziciju i označiti je kredom na stolu mašine.
 
 ## Geometrija i sigurnost proizvodnje
 - Uvoz DXF entiteta iz Model Space-a uz provjeru jedinica i skale.
@@ -43,5 +46,5 @@ Dodatno, kada se koristi više limova, izvještaj mora imati detalje za svaki ko
 2. DXF geometrijska ekstrakcija i validacija.
 3. Nesting engine sa višelimnom optimizacijom i testovima sudara.
 4. Pregled rasporeda i ručna korekcija.
-5. DXF izvoz i PDF izvještaj prema dostavljenom uzorku.
+5. DXF izvoz i PDF izvještaj prema obaveznim zahtjevima iznad.
 6. Testiranje na stvarnim DXF fajlovima i provjera u korisnikovom CAM programu.
