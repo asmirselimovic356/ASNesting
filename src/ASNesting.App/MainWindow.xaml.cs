@@ -494,7 +494,8 @@ public sealed class DxfPartFile
                     {
                         paths.Add(points);
                         var closedValue = entity.GetType().GetProperty("IsClosed")?.GetValue(entity) ?? entity.GetType().GetProperty("Closed")?.GetValue(entity);
-                        if (closedValue is bool closed && closed) hasClosedContour = true;
+                        if (closedValue is bool closed && closed && !points[0].Equals(points[^1]))
+                            points.Add(points[0]);
                     }
                 }
             }
