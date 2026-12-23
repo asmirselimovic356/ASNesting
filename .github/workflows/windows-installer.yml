@@ -1,4 +1,4 @@
-name: Build ASNesting Windows installer
+name: Build ASNesting .NET Windows installer
 
 on:
   workflow_dispatch:
@@ -8,35 +8,29 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
       - name: Preuzmi projekat
         uses: actions/checkout@v4
 
-      - name: Instaliraj Python
-        uses: actions/setup-python@v5
+      - name: Instaliraj .NET 8 SDK
+        uses: actions/setup-dotnet@v4
         with:
-          python-version: '3.11'
+          dotnet-version: '8.0.x'
 
-      - name: Instaliraj zavisnosti
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
+      - name: Obnovi pakete
+        run: dotnet restore ASNesting.DotNet.sln
 
-      - name: Napravi ASNesting aplikaciju
-        run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name ASNesting --collect-all ezdxf --collect-all shapely --collect-all reportlab --collect-all matplotlib main.py
+      - name: Izgradi i objavi ASNesting za Windows x64
+        run: dotnet publish src/ASNesting.App/ASNesting.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 
       - name: Instaliraj Inno Setup
         run: choco install innosetup -y
 
       - name: Napravi instalaciju
-        run: |
-          iscc ASNesting.iss
+        run: iscc ASNesting.DotNet.iss
 
       - name: Sačuvaj instalaciju
         uses: actions/upload-artifact@v4
         with:
-          name: ASNesting-Windows-Setup
+          name: ASNesting-DotNet-Windows-Setup
           path: installer/ASNesting_Setup.exe
