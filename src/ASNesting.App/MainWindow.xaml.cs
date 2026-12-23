@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using Microsoft.Win32;
 using IxMilia.Dxf;
@@ -74,14 +75,17 @@ public partial class MainWindow : Window
                     if (summary.Count == 0)
                         throw new InvalidDataException("DXF je otvoren, ali ne sadrži entitete u Model Space-u.");
 
-                    var preview = DxfPartFile.CreatePreview(fullPath);
+                    var preview = DxfPartFile.CreatePreview(fullPath, out var lengthMm, out var widthMm);
                     _parts.Add(new DxfPartFile(
+                        _parts.Count + 1,
                         Path.GetFileNameWithoutExtension(fullPath),
                         fullPath,
                         summary.Count,
                         info.Length,
                         summary.Types,
-                        preview));
+                        preview,
+                        lengthMm,
+                        widthMm));
                     imported++;
                 }
                 catch (Exception ex)
@@ -108,6 +112,16 @@ public partial class MainWindow : Window
         {
             MessageBox.Show($"Uspješno je učitano {imported} DXF fajlova. Unesite količinu za svaku poziciju u tabeli.",
                 "Uvoz završen", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void RemovePartRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button button && button.Tag is DxfPartFile part)
+        {
+            _parts.Remove(part);
+            for (var i = 0; i < _parts.Count; i++) _parts[i].Number = i + 1;
+            UpdateSummary();
         }
     }
 
@@ -214,19 +228,27 @@ public sealed class SheetStock
 
 public sealed class DxfPartFile
 {
+    public int Number { get; set; }
     public string FileName { get; set; }
     public string FullPath { get; set; }
     public int EntityCount { get; set; }
     public long Bytes { get; set; }
     public string EntitySummary { get; set; }
     public int Quantity { get; set; } = 1;
+    public int Priority { get; set; } = 0;
+    public double LengthMm { get; set; }
+    public double WidthMm { get; set; }
+    [JsonIgnore]
     public ImageSource? PreviewImage { get; set; }
     public string FileSize => Bytes < 1024 * 1024
         ? $"{Bytes / 1024.0:0.0} KB"
         : $"{Bytes / 1024.0 / 1024.0:0.00} MB";
 
-    public DxfPartFile(string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage)
+    public DxfPartFile(int number, string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage, double lengthMm, double widthMm)
     {
+        Number = number;
+        LengthMm = lengthMm;
+        WidthMm = widthMm;
         FileName = fileName;
         FullPath = fullPath;
         EntityCount = entityCount;
@@ -235,8 +257,10 @@ public sealed class DxfPartFile
         PreviewImage = previewImage;
     }
 
-    public static ImageSource? CreatePreview(string path)
+    public static ImageSource? CreatePreview(string path, out double lengthMm, out double widthMm)
     {
+        lengthMm = 0;
+        widthMm = 0;
         try
         {
             var file = DxfFile.Load(path);
@@ -296,6 +320,8 @@ public sealed class DxfPartFile
             var minX = all.Min(p => p.X); var maxX = all.Max(p => p.X);
             var minY = all.Min(p => p.Y); var maxY = all.Max(p => p.Y);
             var width = Math.Max(0.001, maxX - minX); var height = Math.Max(0.001, maxY - minY);
+            lengthMm = Math.Max(width, height);
+            widthMm = Math.Min(width, height);
             const int pixelWidth = 276, pixelHeight = 162, pad = 10;
             var scale = Math.Min((pixelWidth - 2 * pad) / width, (pixelHeight - 2 * pad) / height);
             var visual = new DrawingVisual();
