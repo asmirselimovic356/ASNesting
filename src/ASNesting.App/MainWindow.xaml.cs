@@ -214,7 +214,7 @@ public partial class MainWindow : Window
             {
                 Point Map(Point p) => new(p.X * scale, (result.Height - p.Y) * scale);
                 ctx.BeginFigure(Map(placement.Polygon[0]), true, true);
-                ctx.PolyLineTo(placement.Polygon.Skip(1).ToList(), true, true);
+                ctx.PolyLineTo(placement.Polygon.Skip(1).Select(Map).ToList(), true, true);
             }
             geometry.Freeze();
             canvas.Children.Add(new System.Windows.Shapes.Path
