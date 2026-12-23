@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
 using IxMilia.Dxf;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace ASNesting;
 
@@ -66,7 +68,7 @@ public partial class MainWindow : Window
                             .OrderBy(g => g.Key)
                             .Select(g => $"{g.Key}: {g.Count()}")
                             .ToList();
-                        return (Count: entities.Count, Types: string.Join(", ", supported));
+                        return (Count: entities.Count, Types: string.Join(", ", supported), Preview: DxfPartFile.CreatePreview(fullPath));
                     });
 
                     if (summary.Count == 0)
@@ -77,7 +79,8 @@ public partial class MainWindow : Window
                         fullPath,
                         summary.Count,
                         info.Length,
-                        summary.Types));
+                        summary.Types,
+                        summary.Preview));
                     imported++;
                 }
                 catch (Exception ex)
@@ -216,16 +219,120 @@ public sealed class DxfPartFile
     public long Bytes { get; set; }
     public string EntitySummary { get; set; }
     public int Quantity { get; set; } = 1;
+    public ImageSource? PreviewImage { get; set; }
     public string FileSize => Bytes < 1024 * 1024
         ? $"{Bytes / 1024.0:0.0} KB"
         : $"{Bytes / 1024.0 / 1024.0:0.00} MB";
 
-    public DxfPartFile(string fileName, string fullPath, int entityCount, long bytes, string entitySummary)
+    public DxfPartFile(string fileName, string fullPath, int entityCount, long bytes, string entitySummary, ImageSource? previewImage)
     {
         FileName = fileName;
         FullPath = fullPath;
         EntityCount = entityCount;
         Bytes = bytes;
         EntitySummary = entitySummary;
+        PreviewImage = previewImage;
+    }
+
+    public static ImageSource? CreatePreview(string path)
+    {
+        try
+        {
+            var file = DxfFile.Load(path);
+            var paths = new List<List<Point>>();
+            var circles = new List<(Point Center, double Radius, double Start, double End)>();
+            foreach (var entity in file.Entities)
+            {
+                var type = entity.GetType().Name;
+                if (type == "DxfLine")
+                {
+                    var p1 = ReadPoint(entity, "P1");
+                    var p2 = ReadPoint(entity, "P2");
+                    if (p1.HasValue && p2.HasValue) paths.Add(new() { p1.Value, p2.Value });
+                }
+                else if (type == "DxfCircle" || type == "DxfArc")
+                {
+                    var center = ReadPoint(entity, "Center");
+                    var radius = ReadNumber(entity, "Radius");
+                    if (center.HasValue && radius > 0)
+                    {
+                        var start = type == "DxfArc" ? ReadNumber(entity, "StartAngle") : 0;
+                        var end = type == "DxfArc" ? ReadNumber(entity, "EndAngle") : 360;
+                        circles.Add((center.Value, radius, start, end));
+                    }
+                }
+                else if (type.Contains("Polyline"))
+                {
+                    var vertices = entity.GetType().GetProperty("Vertices")?.GetValue(entity) as System.Collections.IEnumerable;
+                    var points = new List<Point>();
+                    if (vertices != null)
+                    {
+                        foreach (var vertex in vertices)
+                        {
+                            if (vertex == null) continue;
+                            var point = ReadPoint(vertex, "Location") ?? ReadPoint(vertex, "Position") ?? ReadPoint(vertex, "Point");
+                            if (!point.HasValue) point = new Point(ReadNumber(vertex, "X"), ReadNumber(vertex, "Y"));
+                            points.Add(point.Value);
+                        }
+                    }
+                    if (points.Count > 1) paths.Add(points);
+                }
+            }
+            foreach (var circle in circles)
+            {
+                var points = new List<Point>();
+                var sweep = circle.End - circle.Start;
+                var count = Math.Max(12, (int)(Math.Abs(sweep) / 7.5));
+                for (var i = 0; i <= count; i++)
+                {
+                    var angle = (circle.Start + sweep * i / count) * Math.PI / 180.0;
+                    points.Add(new Point(circle.Center.X + circle.Radius * Math.Cos(angle), circle.Center.Y + circle.Radius * Math.Sin(angle)));
+                }
+                paths.Add(points);
+            }
+            var all = paths.SelectMany(p => p).ToList();
+            if (all.Count == 0) return null;
+            var minX = all.Min(p => p.X); var maxX = all.Max(p => p.X);
+            var minY = all.Min(p => p.Y); var maxY = all.Max(p => p.Y);
+            var width = Math.Max(0.001, maxX - minX); var height = Math.Max(0.001, maxY - minY);
+            const int pixelWidth = 276, pixelHeight = 162, pad = 10;
+            var scale = Math.Min((pixelWidth - 2 * pad) / width, (pixelHeight - 2 * pad) / height);
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var pen = new Pen(new SolidColorBrush(Color.FromRgb(39, 91, 125)), 1.5);
+                foreach (var poly in paths)
+                {
+                    if (poly.Count < 2) continue;
+                    var geometry = new StreamGeometry();
+                    using (var ctx = geometry.Open())
+                    {
+                        Point Map(Point p) => new(pad + (p.X - minX) * scale, pixelHeight - pad - (p.Y - minY) * scale);
+                        ctx.BeginFigure(Map(poly[0]), false, false);
+                        ctx.PolyLineTo(poly.Skip(1).Select(Map).ToList(), true, true);
+                    }
+                    geometry.Freeze();
+                    dc.DrawGeometry(null, pen, geometry);
+                }
+            }
+            var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch { return null; }
+    }
+
+    private static Point? ReadPoint(object source, string property)
+    {
+        var value = source.GetType().GetProperty(property)?.GetValue(source);
+        if (value == null) return null;
+        return new Point(ReadNumber(value, "X"), ReadNumber(value, "Y"));
+    }
+
+    private static double ReadNumber(object source, string property)
+    {
+        var value = source.GetType().GetProperty(property)?.GetValue(source);
+        return value == null ? 0 : Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 }
