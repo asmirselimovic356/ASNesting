@@ -149,24 +149,26 @@ public partial class MainWindow : Window
             for (var sheetNo = 0; sheetNo < sheetType.AvailableCount && remaining.Any(p => p.Count > 0); sheetNo++)
             {
                 var result = new TestSheetResult { Width = sheetType.WidthMm, Height = sheetType.HeightMm, Material = sheetType.Material };
-                var x = margin; var y = margin; var rowHeight = 0.0;
                 var progress = true;
                 while (progress)
                 {
                     progress = false;
-                    foreach (var item in remaining.Where(p => p.Count > 0).ToList())
+                    foreach (var item in remaining.Where(p => p.Count > 0)
+                                 .OrderByDescending(p => p.Part.Priority)
+                                 .ThenByDescending(p => p.Part.LengthMm * p.Part.WidthMm).ToList())
                     {
-                        var w = item.Part.LengthMm; var h = item.Part.WidthMm; var rotate = false;
-                        bool Fits(double pw, double ph) => pw + 2 * margin <= sheetType.WidthMm && ph + 2 * margin <= sheetType.HeightMm;
-                        if (!Fits(w, h) && Fits(h, w)) { (w, h) = (h, w); rotate = true; }
-                        if (!Fits(w, h)) continue;
-                        if (x + w > sheetType.WidthMm - margin + 0.0001)
+                        var outline = item.Part.Contours.OrderByDescending(PolygonArea).FirstOrDefault();
+                        if (outline == null || !PolygonNesting.TryPlace(outline, sheetType.WidthMm, sheetType.HeightMm,
+                                margin, gap, result.Placements.Select(p => p.Polygon).ToList(),
+                                out var placedPolygon, out var x, out var y, out var w, out var h))
+                            continue;
+                        result.Placements.Add(new TestPlacement
                         {
-                            x = margin; y += rowHeight + gap; rowHeight = 0;
-                        }
-                        if (y + h > sheetType.HeightMm - margin + 0.0001) continue;
-                        result.Placements.Add(new TestPlacement { Part = item.Part, X = x, Y = y, Width = w, Height = h, Rotated = rotate });
-                        item.Count--; x += w + gap; rowHeight = Math.Max(rowHeight, h); progress = true;
+                            Part = item.Part, X = x, Y = y, Width = w, Height = h,
+                            Polygon = placedPolygon
+                        });
+                        item.Count--;
+                        progress = true;
                     }
                 }
                 if (result.Placements.Count > 0) results.Add(result);
@@ -184,7 +186,7 @@ public partial class MainWindow : Window
         var placedCount = results.Sum(s => s.Placements.Count);
         var requestedCount = _parts.Where(p => p.ValidationStatus != "GREŠKA").Sum(p => Math.Max(0, p.Quantity));
         var totalArea = results.Sum(s => s.Width * s.Height);
-        var partArea = results.Sum(s => s.Placements.Sum(p => p.Width * p.Height));
+        var partArea = results.Sum(s => s.Placements.Sum(p => Math.Abs(PolygonArea(p.Polygon))));
         var utilization = totalArea > 0 ? partArea / totalArea * 100 : 0;
         for (var i = 0; i < results.Count; i++) NestingPreviewPanel.Items.Add(CreateSheetPreview(results[i], i + 1));
         timer.Stop();
@@ -207,15 +209,21 @@ public partial class MainWindow : Window
         canvas.Children.Add(new System.Windows.Shapes.Rectangle { Width = canvasWidth, Height = canvasHeight, Stroke = System.Windows.Media.Brushes.DimGray, StrokeThickness = 1 });
         foreach (var placement in result.Placements)
         {
-            var rect = new System.Windows.Shapes.Rectangle
+            var geometry = new StreamGeometry();
+            using (var ctx = geometry.Open())
             {
-                Width = Math.Max(1, placement.Width * scale), Height = Math.Max(1, placement.Height * scale),
+                Point Map(Point p) => new(p.X * scale, (result.Height - p.Y) * scale);
+                ctx.BeginFigure(Map(placement.Polygon[0]), true, true);
+                ctx.PolyLineTo(placement.Polygon.Skip(1).ToList(), true, true);
+            }
+            geometry.Freeze();
+            canvas.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = geometry,
                 Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(218, 226, 211)),
-                Stroke = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(53, 83, 65)), StrokeThickness = 1
-            };
-            System.Windows.Controls.Canvas.SetLeft(rect, placement.X * scale);
-            System.Windows.Controls.Canvas.SetTop(rect, (result.Height - placement.Y - placement.Height) * scale);
-            canvas.Children.Add(rect);
+                Stroke = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(53, 83, 65)),
+                StrokeThickness = 1
+            });
             var label = new System.Windows.Controls.TextBlock { Text = placement.Part.Number.ToString(), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = System.Windows.Media.Brushes.Black };
             System.Windows.Controls.Canvas.SetLeft(label, (placement.X + placement.Width / 2) * scale - 6);
             System.Windows.Controls.Canvas.SetTop(label, (result.Height - placement.Y - placement.Height / 2) * scale - 7);
@@ -230,6 +238,14 @@ public partial class MainWindow : Window
         return card;
     }
 
+    private static double PolygonArea(IReadOnlyList<Point> polygon)
+    {
+        double area = 0;
+        for (int i = 0; i < polygon.Count - 1; i++)
+            area += polygon[i].X * polygon[i + 1].Y - polygon[i + 1].X * polygon[i].Y;
+        return area / 2.0;
+    }
+
     private sealed class RemainingPart { public DxfPartFile Part { get; set; } = null!; public int Count { get; set; } }
     private sealed class TestSheetResult
     {
@@ -239,7 +255,7 @@ public partial class MainWindow : Window
     private sealed class TestPlacement
     {
         public DxfPartFile Part { get; set; } = null!; public double X { get; set; } public double Y { get; set; }
-        public double Width { get; set; } public double Height { get; set; } public bool Rotated { get; set; }
+        public double Width { get; set; } public double Height { get; set; } public bool Rotated { get; set; } public List<Point> Polygon { get; set; } = new();
     }
 
     private void RemovePartRow_Click(object sender, RoutedEventArgs e)
