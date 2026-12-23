@@ -438,6 +438,24 @@ public sealed class DxfPartFile
                         var end = type == "DxfArc" ? ReadNumber(entity, "EndAngle") : 360;
                         circles.Add((center.Value, radius, start, end));
                         if (type == "DxfCircle") hasClosedContour = true;
+                        else
+                        {
+                            var a0 = start * Math.PI / 180.0;
+                            var a1 = end * Math.PI / 180.0;
+                            var p0 = new Point(center.Value.X + radius * Math.Cos(a0), center.Value.Y + radius * Math.Sin(a0));
+                            var p1 = new Point(center.Value.X + radius * Math.Cos(a1), center.Value.Y + radius * Math.Sin(a1));
+                            // ARC endpoints are part of a connected outer profile or a paired hole circle.
+                            lineSegments.Add((p0, p1));
+                        }
+                    }
+                }
+                else if (type == "DxfSpline")
+                {
+                    var points = SampleSplineControlPoints(entity);
+                    if (points.Count > 1)
+                    {
+                        paths.Add(points);
+                        lineSegments.Add((points[0], points[^1]));
                     }
                 }
                 else if (type.Contains("Polyline"))
@@ -519,6 +537,54 @@ public sealed class DxfPartFile
             return bitmap;
         }
         catch { return null; }
+    }
+
+    private static List<Point> SampleSplineControlPoints(object spline)
+    {
+        var property = spline.GetType().GetProperty("ControlPoints")
+            ?? spline.GetType().GetProperty("ControlPoints3D");
+        var value = property?.GetValue(spline);
+        var controls = new List<Point>();
+        if (value is System.Collections.IEnumerable items)
+        {
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+                var x = item.GetType().GetProperty("X")?.GetValue(item);
+                var y = item.GetType().GetProperty("Y")?.GetValue(item);
+                if (x != null && y != null)
+                    controls.Add(new Point(
+                        Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture),
+                        Convert.ToDouble(y, System.Globalization.CultureInfo.InvariantCulture)));
+            }
+        }
+        if (controls.Count < 2) return controls;
+
+        var result = new List<Point>();
+        if (controls.Count == 4)
+        {
+            for (var i = 0; i <= 100; i++)
+            {
+                var t = i / 100.0;
+                var u = 1 - t;
+                result.Add(new Point(
+                    u * u * u * controls[0].X + 3 * u * u * t * controls[1].X + 3 * u * t * t * controls[2].X + t * t * t * controls[3].X,
+                    u * u * u * controls[0].Y + 3 * u * u * t * controls[1].Y + 3 * u * t * t * controls[2].Y + t * t * t * controls[3].Y));
+            }
+        }
+        else
+        {
+            for (var i = 0; i < controls.Count - 1; i++)
+                for (var step = 0; step < 20; step++)
+                {
+                    var t = step / 20.0;
+                    result.Add(new Point(
+                        controls[i].X + (controls[i + 1].X - controls[i].X) * t,
+                        controls[i].Y + (controls[i + 1].Y - controls[i].Y) * t));
+                }
+            result.Add(controls[^1]);
+        }
+        return result;
     }
 
     private static Point? ReadPoint(object source, string property)
