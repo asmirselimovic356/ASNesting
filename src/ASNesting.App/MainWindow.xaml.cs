@@ -116,6 +116,131 @@ public partial class MainWindow : Window
         }
     }
 
+    private void StartNesting_Click(object sender, RoutedEventArgs e)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        NestingPreviewPanel.Items.Clear();
+        if (_parts.Count == 0)
+        {
+            MessageBox.Show("Prvo uvezite DXF pozicije.", "ASNesting", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        ValidateAllParts();
+        var invalid = _parts.Where(p => p.ValidationStatus == "GREŠKA").ToList();
+        if (invalid.Count > 0)
+        {
+            var names = string.Join(Environment.NewLine, invalid.Take(10).Select(p => p.FileName + " – " + p.ValidationMessage));
+            MessageBox.Show("Pozicije bez prepoznate zatvorene konture biće izostavljene iz testnog rasporeda:" + Environment.NewLine + names,
+                "Provjera DXF pozicija", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        var remaining = _parts.Where(p => p.ValidationStatus != "GREŠKA" && p.Quantity > 0 && p.LengthMm > 0 && p.WidthMm > 0)
+            .OrderByDescending(p => p.Priority).ThenByDescending(p => p.LengthMm * p.WidthMm)
+            .Select(p => new RemainingPart { Part = p, Count = p.Quantity }).ToList();
+        var results = new List<TestSheetResult>();
+        var margin = ParsePositive(MarginBox.Text, 0);
+        var gap = ParsePositive(PartGapBox.Text, 0);
+        var stock = _sheets.Where(s => s.AvailableCount > 0 && s.WidthMm > 0 && s.HeightMm > 0).ToList();
+
+        foreach (var sheetType in stock)
+        {
+            for (var sheetNo = 0; sheetNo < sheetType.AvailableCount && remaining.Any(p => p.Count > 0); sheetNo++)
+            {
+                var result = new TestSheetResult { Width = sheetType.WidthMm, Height = sheetType.HeightMm, Material = sheetType.Material };
+                var x = margin; var y = margin; var rowHeight = 0.0;
+                var progress = true;
+                while (progress)
+                {
+                    progress = false;
+                    foreach (var item in remaining.Where(p => p.Count > 0).ToList())
+                    {
+                        var w = item.Part.LengthMm; var h = item.Part.WidthMm; var rotate = false;
+                        bool Fits(double pw, double ph) => pw + 2 * margin <= sheetType.WidthMm && ph + 2 * margin <= sheetType.HeightMm;
+                        if (!Fits(w, h) && Fits(h, w)) { (w, h) = (h, w); rotate = true; }
+                        if (!Fits(w, h)) continue;
+                        if (x + w > sheetType.WidthMm - margin + 0.0001)
+                        {
+                            x = margin; y += rowHeight + gap; rowHeight = 0;
+                        }
+                        if (y + h > sheetType.HeightMm - margin + 0.0001) continue;
+                        result.Placements.Add(new TestPlacement { Part = item.Part, X = x, Y = y, Width = w, Height = h, Rotated = rotate });
+                        item.Count--; x += w + gap; rowHeight = Math.Max(rowHeight, h); progress = true;
+                    }
+                }
+                if (result.Placements.Count > 0) results.Add(result);
+            }
+        }
+
+        var notPlaced = remaining.Where(p => p.Count > 0).ToList();
+        foreach (var item in notPlaced)
+        {
+            item.Part.ValidationStatus = "NE STANE";
+            item.Part.ValidationMessage = $"Nije raspoređeno: {item.Count} kom.";
+        }
+        PartsGrid.Items.Refresh();
+
+        var placedCount = results.Sum(s => s.Placements.Count);
+        var requestedCount = _parts.Where(p => p.ValidationStatus != "GREŠKA").Sum(p => Math.Max(0, p.Quantity));
+        var totalArea = results.Sum(s => s.Width * s.Height);
+        var partArea = results.Sum(s => s.Placements.Sum(p => p.Width * p.Height));
+        var utilization = totalArea > 0 ? partArea / totalArea * 100 : 0;
+        for (var i = 0; i < results.Count; i++) NestingPreviewPanel.Items.Add(CreateSheetPreview(results[i], i + 1));
+        timer.Stop();
+
+        SheetsResultText.Text = results.Count.ToString();
+        PartsResultText.Text = $"{placedCount} / {requestedCount}";
+        UtilizationResultText.Text = $"{utilization:0.0}%";
+        ScrapResultText.Text = $"{Math.Max(0, 100 - utilization):0.0}%";
+        TimeResultText.Text = $"{timer.Elapsed.TotalSeconds:0.00}s";
+        NestingStatusText.Text = $"Testni raspored završen. Smješteno {placedCount} od {requestedCount} komada; preostalo: {notPlaced.Sum(p => p.Count)} kom.";
+        StatusText.Text = NestingStatusText.Text;
+    }
+
+    private System.Windows.UIElement CreateSheetPreview(TestSheetResult result, int number)
+    {
+        const double maxWidth = 460, maxHeight = 235;
+        var scale = Math.Min(maxWidth / result.Width, maxHeight / result.Height);
+        var canvasWidth = result.Width * scale; var canvasHeight = result.Height * scale;
+        var canvas = new System.Windows.Controls.Canvas { Width = canvasWidth, Height = canvasHeight, Background = System.Windows.Media.Brushes.White };
+        canvas.Children.Add(new System.Windows.Shapes.Rectangle { Width = canvasWidth, Height = canvasHeight, Stroke = System.Windows.Media.Brushes.DimGray, StrokeThickness = 1 });
+        foreach (var placement in result.Placements)
+        {
+            var rect = new System.Windows.Shapes.Rectangle
+            {
+                Width = Math.Max(1, placement.Width * scale), Height = Math.Max(1, placement.Height * scale),
+                Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(218, 226, 211)),
+                Stroke = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(53, 83, 65)), StrokeThickness = 1
+            };
+            System.Windows.Controls.Canvas.SetLeft(rect, placement.X * scale);
+            System.Windows.Controls.Canvas.SetTop(rect, (result.Height - placement.Y - placement.Height) * scale);
+            canvas.Children.Add(rect);
+            var label = new System.Windows.Controls.TextBlock { Text = placement.Part.Number.ToString(), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = System.Windows.Media.Brushes.Black };
+            System.Windows.Controls.Canvas.SetLeft(label, (placement.X + placement.Width / 2) * scale - 6);
+            System.Windows.Controls.Canvas.SetTop(label, (result.Height - placement.Y - placement.Height / 2) * scale - 7);
+            canvas.Children.Add(label);
+        }
+        var card = new System.Windows.Controls.Border { Width = 490, Margin = new Thickness(5), Padding = new Thickness(10), Background = System.Windows.Media.Brushes.White, BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(210, 218, 226)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) };
+        var stack = new System.Windows.Controls.StackPanel();
+        stack.Children.Add(new System.Windows.Controls.TextBlock { Text = $"LIM {number} | {result.Width:0} × {result.Height:0} mm | {result.Material}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        stack.Children.Add(canvas);
+        stack.Children.Add(new System.Windows.Controls.TextBlock { Text = $"Komada: {result.Placements.Count} | Popunjenost pravougaonih granica: {result.Placements.Sum(p => p.Width * p.Height) / (result.Width * result.Height) * 100:0.0}%", Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(0, 8, 0, 0) });
+        card.Child = stack;
+        return card;
+    }
+
+    private sealed class RemainingPart { public DxfPartFile Part { get; set; } = null!; public int Count { get; set; } }
+    private sealed class TestSheetResult
+    {
+        public double Width { get; set; } public double Height { get; set; } public string Material { get; set; } = "";
+        public List<TestPlacement> Placements { get; } = new();
+    }
+    private sealed class TestPlacement
+    {
+        public DxfPartFile Part { get; set; } = null!; public double X { get; set; } public double Y { get; set; }
+        public double Width { get; set; } public double Height { get; set; } public bool Rotated { get; set; }
+    }
+
     private void RemovePartRow_Click(object sender, RoutedEventArgs e)
     {
         if (sender is System.Windows.Controls.Button button && button.Tag is DxfPartFile part)
