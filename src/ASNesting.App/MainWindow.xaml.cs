@@ -747,50 +747,102 @@ public sealed class DxfPartFile
 
     private static List<Point> SampleSplineControlPoints(object spline)
     {
-        var property = spline.GetType().GetProperty("ControlPoints")
-            ?? spline.GetType().GetProperty("ControlPoints3D");
-        var value = property?.GetValue(spline);
         var controls = new List<Point>();
+        var weights = new List<double>();
+        var controlProperty = spline.GetType().GetProperty("ControlPoints");
+        var value = controlProperty?.GetValue(spline);
         if (value is System.Collections.IEnumerable items)
         {
             foreach (var item in items)
             {
                 if (item == null) continue;
-                var x = item.GetType().GetProperty("X")?.GetValue(item);
-                var y = item.GetType().GetProperty("Y")?.GetValue(item);
-                if (x != null && y != null)
-                    controls.Add(new Point(
-                        Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture),
-                        Convert.ToDouble(y, System.Globalization.CultureInfo.InvariantCulture)));
+                // IxMilia.Dxf exposes each control point as DxfControlPoint.Point + Weight.
+                var pointObject = item.GetType().GetProperty("Point")?.GetValue(item) ?? item;
+                var x = pointObject.GetType().GetProperty("X")?.GetValue(pointObject);
+                var y = pointObject.GetType().GetProperty("Y")?.GetValue(pointObject);
+                if (x == null || y == null) continue;
+                controls.Add(new Point(
+                    Convert.ToDouble(x, System.Globalization.CultureInfo.InvariantCulture),
+                    Convert.ToDouble(y, System.Globalization.CultureInfo.InvariantCulture)));
+                var weightValue = item.GetType().GetProperty("Weight")?.GetValue(item);
+                weights.Add(weightValue == null ? 1.0 : Convert.ToDouble(weightValue, System.Globalization.CultureInfo.InvariantCulture));
             }
         }
         if (controls.Count < 2) return controls;
 
-        var result = new List<Point>();
-        if (controls.Count == 4)
+        var knotValues = new List<double>();
+        var knotObject = spline.GetType().GetProperty("KnotValues")?.GetValue(spline);
+        if (knotObject is System.Collections.IEnumerable knotItems)
+            foreach (var knot in knotItems)
+                if (knot != null) knotValues.Add(Convert.ToDouble(knot, System.Globalization.CultureInfo.InvariantCulture));
+
+        var degreeValue = spline.GetType().GetProperty("Degree")?.GetValue(spline)
+            ?? spline.GetType().GetProperty("DegreeOfCurve")?.GetValue(spline);
+        var degree = degreeValue == null ? 3 : Convert.ToInt32(degreeValue, System.Globalization.CultureInfo.InvariantCulture);
+        degree = Math.Clamp(degree, 1, Math.Min(5, controls.Count - 1));
+
+        // Evaluate the rational B-spline using its actual DXF knot vector and weights.
+        if (knotValues.Count == controls.Count + degree + 1)
         {
-            for (var i = 0; i <= 100; i++)
+            var n = controls.Count - 1;
+            var uStart = knotValues[degree];
+            var uEnd = knotValues[n + 1];
+            if (uEnd > uStart)
             {
-                var t = i / 100.0;
-                var u = 1 - t;
-                result.Add(new Point(
-                    u * u * u * controls[0].X + 3 * u * u * t * controls[1].X + 3 * u * t * t * controls[2].X + t * t * t * controls[3].X,
-                    u * u * u * controls[0].Y + 3 * u * u * t * controls[1].Y + 3 * u * t * t * controls[2].Y + t * t * t * controls[3].Y));
+                var sampled = new List<Point>();
+                const int sampleCount = 240;
+                for (int sample = 0; sample <= sampleCount; sample++)
+                {
+                    var u = uStart + (uEnd - uStart) * sample / sampleCount;
+                    int span;
+                    if (sample == sampleCount) span = n;
+                    else
+                    {
+                        span = degree;
+                        while (span < n && !(u >= knotValues[span] && u < knotValues[span + 1])) span++;
+                    }
+                    var d = new double[degree + 1][];
+                    for (int j = 0; j <= degree; j++)
+                    {
+                        int index = span - degree + j;
+                        var w = weights[index];
+                        d[j] = new[] { controls[index].X * w, controls[index].Y * w, w };
+                    }
+                    for (int r = 1; r <= degree; r++)
+                    for (int j = degree; j >= r; j--)
+                    {
+                        int index = span - degree + j;
+                        var denominator = knotValues[index + degree - r + 1] - knotValues[index];
+                        var alpha = Math.Abs(denominator) < 1e-12 ? 0 : (u - knotValues[index]) / denominator;
+                        for (int c = 0; c < 3; c++)
+                            d[j][c] = (1 - alpha) * d[j - 1][c] + alpha * d[j][c];
+                    }
+                    var wFinal = Math.Abs(d[degree][2]) < 1e-12 ? 1 : d[degree][2];
+                    sampled.Add(new Point(d[degree][0] / wFinal, d[degree][1] / wFinal));
+                }
+                return sampled;
             }
         }
-        else
+
+        // Fallback for DXF splines without a usable knot vector: smooth interpolation
+        // through control points, rather than connecting the control polygon as straight lines.
+        var fallback = new List<Point>();
+        for (int i = 0; i < controls.Count - 1; i++)
         {
-            for (var i = 0; i < controls.Count - 1; i++)
-                for (var step = 0; step < 20; step++)
-                {
-                    var t = step / 20.0;
-                    result.Add(new Point(
-                        controls[i].X + (controls[i + 1].X - controls[i].X) * t,
-                        controls[i].Y + (controls[i + 1].Y - controls[i].Y) * t));
-                }
-            result.Add(controls[^1]);
+            var p0 = controls[Math.Max(0, i - 1)];
+            var p1 = controls[i];
+            var p2 = controls[i + 1];
+            var p3 = controls[Math.Min(controls.Count - 1, i + 2)];
+            for (int step = 0; step < 24; step++)
+            {
+                var t = step / 24.0; var t2 = t * t; var t3 = t2 * t;
+                fallback.Add(new Point(
+                    0.5 * ((2*p1.X) + (-p0.X+p2.X)*t + (2*p0.X-5*p1.X+4*p2.X-p3.X)*t2 + (-p0.X+3*p1.X-3*p2.X+p3.X)*t3),
+                    0.5 * ((2*p1.Y) + (-p0.Y+p2.Y)*t + (2*p0.Y-5*p1.Y+4*p2.Y-p3.Y)*t2 + (-p0.Y+3*p1.Y-3*p2.Y+p3.Y)*t3)));
+            }
         }
-        return result;
+        fallback.Add(controls[^1]);
+        return fallback;
     }
 
     private static Point? ReadPoint(object source, string property)
