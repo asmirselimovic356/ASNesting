@@ -83,20 +83,24 @@
                             </StackPanel>
                             <DataGrid x:Name="PartsGrid" SelectionMode="Extended" SelectionUnit="FullRow" IsReadOnly="False" CellEditEnding="PartsGrid_CellEditEnding">
                                 <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="Pregled" Width="105" IsReadOnly="True">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#F5F7FA" BorderBrush="#E4E9EF" BorderThickness="1" CornerRadius="4" Padding="3" Margin="3">
-                                                    <Image Source="{Binding PreviewImage}" Width="92" Height="54" Stretch="Uniform"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTextColumn Header="No." Binding="{Binding Number}" IsReadOnly="True" Width="42"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding FileName}" IsReadOnly="True" Width="1.5*"/>
+                                    <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="78"/>
+                                    <DataGridTextColumn Header="Priority" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="65"/>
+                                    <DataGridTextColumn Header="Length" Binding="{Binding LengthMm, StringFormat={}{0:0.##}}" IsReadOnly="True" Width="78"/>
+                                    <DataGridTextColumn Header="Width" Binding="{Binding WidthMm, StringFormat={}{0:0.##}}" IsReadOnly="True" Width="72"/>
+                                    <DataGridTemplateColumn Header="Preview" Width="92" IsReadOnly="True">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                                            <Border Background="#F5F7FA" BorderBrush="#E4E9EF" BorderThickness="1" CornerRadius="3" Padding="2" Margin="2">
+                                                <Image Source="{Binding PreviewImage}" Width="78" Height="34" Stretch="Uniform"/>
+                                            </Border>
+                                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Pozicija / naziv fajla" Binding="{Binding FileName}" IsReadOnly="True" Width="1.4*"/>
-                                    <DataGridTextColumn Header="Količina" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="85"/>
-                                    <DataGridTextColumn Header="Entiteti" Binding="{Binding EntityCount}" IsReadOnly="True" Width="75"/>
-                                    <DataGridTextColumn Header="Veličina" Binding="{Binding FileSize}" IsReadOnly="True" Width="90"/>
-                                    <DataGridTextColumn Header="Tipovi DXF elemenata" Binding="{Binding EntitySummary}" IsReadOnly="True" Width="1.4*"/>
+                                    <DataGridTemplateColumn Header="" Width="42">
+                                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                                            <Button Content="✕" Padding="5,2" Margin="2" Background="#FCEBEC" Foreground="#A33A3A" Click="RemovePartRow_Click" Tag="{Binding}"/>
+                                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
