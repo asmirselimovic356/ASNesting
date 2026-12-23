@@ -17,15 +17,18 @@ internal static class PolygonNesting
         out double minX,
         out double minY,
         out double width,
-        out double height)
+        out double height,
+        out int rotationDegrees)
     {
         placed = new();
         minX = minY = width = height = 0;
+        rotationDegrees = 0;
         if (source.Count < 4) return false;
 
         var bestScore = double.PositiveInfinity;
         List<Point>? best = null;
         double bx = 0, by = 0, bw = 0, bh = 0;
+        int bestAngle = 0;
         foreach (var angle in new[] { 0, 90, 180, 270 })
         {
             var rotated = source.Select(p => Rotate(p, angle)).ToList();
@@ -49,7 +52,7 @@ internal static class PolygonNesting
                 {
                     bestScore = score;
                     best = candidate;
-                    bx = x; by = y; bw = rw; bh = rh;
+                    bx = x; by = y; bw = rw; bh = rh; bestAngle = angle;
                 }
                 break; // first valid x on this scan row is sufficient for this orientation
             }
@@ -57,7 +60,7 @@ internal static class PolygonNesting
 
         if (best == null) return false;
         placed = best;
-        minX = bx; minY = by; width = bw; height = bh;
+        minX = bx; minY = by; width = bw; height = bh; rotationDegrees = bestAngle;
         return true;
     }
 
