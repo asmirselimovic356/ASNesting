@@ -110,22 +110,30 @@
                                 <TextBlock Grid.Row="5" Text="Materijal" VerticalAlignment="Center"/><ComboBox x:Name="MaterialBox" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Margin="3" SelectedIndex="0" VerticalContentAlignment="Center"><ComboBoxItem Content="Čelik"/><ComboBoxItem Content="Inox"/><ComboBoxItem Content="Aluminij"/></ComboBox>
                             </Grid>
                             <Separator Margin="0,18"/>
-                            <TextBlock Text="Sljedeće funkcije" FontSize="14" FontWeight="SemiBold" Foreground="#1D2D3F" Margin="0,0,0,10"/>
-                            <Border Background="#F4F7FA" CornerRadius="7" Padding="12">
-                                <StackPanel>
-                                    <TextBlock Text="• Biblioteka više formata limova" Foreground="#435469" Margin="0,3"/>
-                                    <TextBlock Text="• Automatska optimizacija rasporeda" Foreground="#435469" Margin="0,3"/>
-                                    <TextBlock Text="• Pregled rasporeda sa ID oznakama" Foreground="#435469" Margin="0,3"/>
-                                    <TextBlock Text="• PDF izvještaj sa slikom svakog lima i lokalnom legendom" Foreground="#435469" TextWrapping="Wrap" Margin="0,3"/>
-                                    <TextBlock Text="• DXF izvoz stvarnih kontura za CAM" Foreground="#435469" Margin="0,3"/>
+                            <DockPanel LastChildFill="True">
+                                <TextBlock Text="Dostupni limovi" FontSize="14" FontWeight="SemiBold" Foreground="#1D2D3F" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
+                                    <Button Content="+ DODAJ FORMAT" Click="AddSheet_Click" Padding="9,6"/>
+                                    <Button Content="UKLONI" Click="RemoveSheet_Click" Padding="9,6" Margin="0"/>
                                 </StackPanel>
-                            </Border>
+                            </DockPanel>
+                            <TextBlock Text="Unesite sve formate i broj komada na stanju. Projekat čuva ovu listu." Foreground="{StaticResource Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,8"/>
+                            <DataGrid x:Name="SheetsGrid" Height="190" SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="False">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Širina mm" Binding="{Binding WidthMm, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                    <DataGridTextColumn Header="Visina mm" Binding="{Binding HeightMm, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                    <DataGridTextColumn Header="Količina" Binding="{Binding AvailableCount, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                    <DataGridTextColumn Header="Debljina" Binding="{Binding ThicknessMm, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                    <DataGridTextColumn Header="Materijal" Binding="{Binding Material}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="SheetInventorySummary" Text="Limova na stanju: 0" Foreground="#526174" FontSize="11" Margin="0,8,0,0"/>
                             <Button Content="IZRADI NESTING / IZVOZ DXF" Click="ExportDxf_Click" Background="#DCE5ED" Foreground="#526174" Margin="0,16,0,0" IsEnabled="False"/>
                             <TextBlock Text="Ova komanda će biti aktivirana nakon što nesting i provjera geometrije budu implementirani i testirani." Foreground="#9A6B32" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Border>
                 </Grid>
-                <TextBlock Text="Napomena: trenutno se DXF fajlovi učitavaju i provjeravaju, ali raspoređivanje i proizvodni izvoz još nisu dostupni. Ne šaljite probni izlaz na CNC rezanje." Foreground="#8A6335" FontSize="11" TextWrapping="Wrap" Margin="2,16,0,0"/>
+                <TextBlock Text="Inventar limova i količine se mogu evidentirati. Automatsko geometrijsko raspoređivanje, PDF nacrti i proizvodni DXF izvoz još nisu aktivirani; ne šaljite probni izlaz na CNC rezanje." Foreground="#8A6335" FontSize="11" TextWrapping="Wrap" Margin="2,16,0,0"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
